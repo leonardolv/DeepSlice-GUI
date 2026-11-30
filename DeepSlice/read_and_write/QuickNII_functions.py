@@ -129,6 +129,9 @@ def write_QUINT_JSON(
     Converts a pandas DataFrame to a QUINT (QuickNII, Visualign, & Nutil) compatible JSON
     """
     if "nr" not in df.columns:
+        # Work on a copy: adding a fabricated "nr" to the caller's frame would
+        # make later index-based spacing believe real section numbers exist.
+        df = df.copy()
         df["nr"] = np.arange(len(df)) + 1
     alignments = df[["ox", "oy", "oz", "ux", "uy", "uz", "vx", "vy", "vz"]].values
     if "markers" in df.columns:
