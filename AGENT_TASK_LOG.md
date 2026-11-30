@@ -18,6 +18,13 @@ here.
 
 ## Completed
 
+### 2026-11-30 UTC - QUINT JSON export added a fabricated `nr` column to the caller's predictions (Claude)
+Status: **done**
+- Root cause: `write_QUINT_JSON` did `df["nr"] = arange(...)` on the frame it was given, and `save_predictions` passes `self.predictions`. After a JSON export, index-based spacing no longer raised "No section indexes found" and silently used the made-up 1..N numbers.
+- Fix: the exporter works on a copy when it has to synthesise `nr`.
+- Validation: new `tests/test_quint_export_no_mutation.py` (mutation test fails before the fix); with the QUINT/QuickNII/save_predictions tests 12 passed (python3.13, Qt plugin disabled: PySide6 unavailable). PR: see GitHub branch `claude/bold-cray-hjfalk`.
+
+
 ### 2026-11-27 UTC - save_predictions wrote a stray CSV before rejecting a bad format, and wrote it non-atomically (Claude)
 Status: **done**
 - Root cause: `DSModel.save_predictions` wrote `<name>.csv` first and validated `output_format` afterwards, so an invalid format raised `ValueError` but left a CSV behind; the CSV was also written in place (truncate-then-write).
