@@ -24,6 +24,12 @@ Status: **done** (Claude)
 - Fix: only `ImportError` (TF optional) is silent; any other failure logs a warning naming the seed and error. Added two tests in `tests/test_training_utils.py` (warning logged on Keras failure; silent when TF missing); the first failed before the fix.
 - Validation: `pytest tests/test_training_utils.py tests/test_training_pipeline.py` 47 passed. Full suite: 3 pre-existing failures in `test_neural_network_utils.py` caused by scikit-image missing in this sandbox (unrelated). Ruff findings (67) are pre-existing, none introduced.
 
+### 2026-12-01 UTC - Bad-section identifiers that match no file were silently ignored (Claude)
+Status: **done**
+- Root cause: `set_bad_sections_util` flagged only identifiers that matched; a typo matched nothing and was dropped without a message, so a section the user meant to exclude stayed in the angle/spacing fit. `auto=True` without an `nr` column raised a bare `KeyError('nr')`.
+- Fix: validate identifiers (and `nr` for auto) before touching the frame; raise `ValueError` naming the unmatched identifiers. The GUI passes exact filenames, so it is unaffected.
+- Validation: new `tests/test_bad_sections_unmatched.py` (2 of 3 fail before the fix); full non-Qt suite 496 passed, the 4 failures are pre-existing (missing deps in sandbox, same on clean tree).
+
 ### 2026-11-30 UTC - QUINT JSON export added a fabricated `nr` column to the caller's predictions (Claude)
 Status: **done**
 - Root cause: `write_QUINT_JSON` did `df["nr"] = arange(...)` on the frame it was given, and `save_predictions` passes `self.predictions`. After a JSON export, index-based spacing no longer raised "No section indexes found" and silently used the made-up 1..N numbers.
@@ -247,3 +253,4 @@ Status: **done** (Antigravity)
 - `tests/test_ui_accessibility_and_startup.py`: Expanded `test_preferences_dialog_accessibility_and_reset_to_defaults` to test combobox cursor shapes, headless dialog acceptance, and settings persistence.
 - Validation: Verified headlessly with `python -m pytest tests/test_ui_accessibility_and_startup.py -v` (18 passed in 5.41s, 0 errors).
 
+## Backlog
