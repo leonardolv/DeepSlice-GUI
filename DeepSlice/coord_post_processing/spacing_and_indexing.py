@@ -337,11 +337,28 @@ def set_bad_sections_util(
     if bad_sections is None:
         bad_sections = []
 
-    df["bad_section"] = False
-
     bad_section_indexes = [
         _match_bad_section(df.Filenames, str(bad_section)) for bad_section in bad_sections
     ]
+    # An identifier that matches nothing is almost always a typo; ignoring it
+    # silently would leave a section the user meant to exclude in the fit.
+    unmatched = [
+        str(bad_section)
+        for bad_section, mask in zip(bad_sections, bad_section_indexes)
+        if not np.any(mask)
+    ]
+    if unmatched:
+        raise ValueError(
+            "No filename matches the bad section identifier(s): "
+            + ", ".join(repr(u) for u in unmatched)
+        )
+    if auto and "nr" not in df.columns:
+        raise ValueError(
+            "Automatic bad section detection needs section numbers (an 'nr' "
+            "column); run predict() with section numbers enabled."
+        )
+    df["bad_section"] = False
+
     if np.any([np.sum(x) > 1 for x in bad_section_indexes]):
         raise ValueError(
             "Multiple sections match the same bad section string, make sure each bad section string is unique"
