@@ -203,6 +203,7 @@ class TestMainWindowPdfDefaults:
         `QMessageBox.information` called from inside pytest-qt's own
         `_process_events()`), on the pre-fix tree.
         """
+        pytest.importorskip("PySide6", reason="GUI test needs PySide6")
         from PySide6.QtCore import QTimer
         from PySide6.QtWidgets import QApplication
         from DeepSlice.gui.main_window import DeepSliceMainWindow
