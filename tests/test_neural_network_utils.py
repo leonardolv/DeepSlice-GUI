@@ -409,6 +409,7 @@ def test_inspect_image_batch_nonexistent_paths_skipped():
 
 
 def test_inspect_image_batch_mixed_readable_and_unreadable(tmp_path):
+    pytest.importorskip("skimage", reason="scikit-image is needed to measure readable images")
     from PIL import Image as PILImage
 
     good_path = tmp_path / "good.png"
@@ -428,6 +429,7 @@ def test_inspect_image_batch_mixed_readable_and_unreadable(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_preview_preprocessed_image_opens_file_only_once(tmp_path, monkeypatch):
+    pytest.importorskip("skimage", reason="scikit-image is needed for preprocessing")
     from PIL import Image as PILImage
 
     from DeepSlice.neural_network import neural_network
@@ -460,6 +462,7 @@ def test_preprocess_image_array_default_path_minimises_rgb2gray():
     should be required: the initial tissue-mask gray and the final
     grayscale-as-3-channels step. This is a regression guard against
     accidentally re-introducing intermediate gray recomputations."""
+    pytest.importorskip("skimage", reason="scikit-image is needed for rgb2gray")
     from DeepSlice.neural_network import neural_network
 
     call_count = {"count": 0}
@@ -481,3 +484,28 @@ def test_preprocess_image_array_default_path_minimises_rgb2gray():
         f"Default preprocessing path should call rgb2gray exactly twice "
         f"(initial + final), but called it {call_count['count']} times."
     )
+
+
+def test_missing_skimage_raises_actionable_import_error(tmp_path, monkeypatch):
+    """Without scikit-image, preprocessing must say so (not TypeError on None),
+    and batch inspection must not relabel the missing dependency as
+    'unreadable image'."""
+    import importlib
+    import sys
+
+    from PIL import Image as PILImage
+
+    from DeepSlice.neural_network import neural_network
+
+    path = tmp_path / "x.png"
+    PILImage.fromarray(np.zeros((40, 40, 3), dtype=np.uint8)).save(path)
+
+    monkeypatch.setitem(sys.modules, "skimage", None)
+    monkeypatch.setitem(sys.modules, "skimage.color", None)
+    reloaded = importlib.reload(neural_network)
+    try:
+        with pytest.raises(ImportError, match="scikit-image"):
+            reloaded.inspect_image_batch([str(path)])
+    finally:
+        monkeypatch.undo()
+        importlib.reload(neural_network)
