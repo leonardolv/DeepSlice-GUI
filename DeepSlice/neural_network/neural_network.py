@@ -30,9 +30,41 @@ import logging
 try:
     from skimage import color, exposure, filters, measure, morphology, restoration, transform
     from skimage.color import rgb2gray
-except Exception:
-    color = exposure = filters = measure = morphology = restoration = transform = None
-    rgb2gray = None
+except ImportError:
+    class _MissingSkimage:
+        """Stand-in for scikit-image that fails loudly, with the fix, on first use.
+
+        Importing this module must keep working without scikit-image (weights
+        and metadata helpers do not need it), but a bare ``None`` turned every
+        later call into ``TypeError: 'NoneType' object is not callable``, which
+        batch inspection then reported as "unreadable image".
+        """
+
+        def __init__(self, name):
+            self._name = name
+
+        def _fail(self):
+            raise ImportError(
+                f"scikit-image is required for image preprocessing ({self._name}); "
+                "install it with: python -m pip install scikit-image"
+            )
+
+        def __getattr__(self, attr):
+            if attr.startswith("__"):
+                raise AttributeError(attr)
+            self._fail()
+
+        def __call__(self, *args, **kwargs):
+            self._fail()
+
+    color = _MissingSkimage("skimage.color")
+    exposure = _MissingSkimage("skimage.exposure")
+    filters = _MissingSkimage("skimage.filters")
+    measure = _MissingSkimage("skimage.measure")
+    morphology = _MissingSkimage("skimage.morphology")
+    restoration = _MissingSkimage("skimage.restoration")
+    transform = _MissingSkimage("skimage.transform")
+    rgb2gray = _MissingSkimage("skimage.color.rgb2gray")
 
 try:
     import h5py
@@ -431,6 +463,9 @@ def inspect_image_batch(image_paths: list, preprocessing_options=None):
     for image_path in image_paths:
         try:
             metrics = inspect_image_quality(image_path, preprocessing_options=options)
+        except ImportError:
+            # A missing dependency is not an unreadable image; do not hide it.
+            raise
         except Exception as _exc:
             _logger.warning("Skipping image %s during batch inspection: %s", image_path, _exc)
             report["unreadable_paths"].append(str(image_path))

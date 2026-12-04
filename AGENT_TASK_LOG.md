@@ -18,6 +18,16 @@ here.
 
 ## Completed
 
+### 2026-12-04 UTC - Missing scikit-image was reported as "unreadable image" (4 env-dependent test failures)
+Status: **done** (Claude)
+
+**Root cause.** The 4 failures only occur when a required dependency is absent. With scikit-image missing, `neural_network.py` set `rgb2gray`/`transform`/... to `None`, so preprocessing died with `TypeError: 'NoneType' object is not callable`; `inspect_image_batch` caught that with a broad `except Exception` and listed every good image as unreadable (3 tests in `test_neural_network_utils.py`). The 4th (`test_pdf_reporting.py::TestMainWindowPdfDefaults`) imported PySide6 without a guard.
+
+**Fix.** Missing scikit-image now yields stand-ins raising `ImportError` with the install command; `inspect_image_batch` re-raises `ImportError`. Tests that truly need scikit-image/PySide6 use `importorskip` with a reason; new regression test for the ImportError path. CI already exists (`.github/workflows/DeepSliceTests.yml`), so none added.
+
+**Validation.** Full env (`python -m pip install` of all deps, offscreen): 588 passed, 9 skipped (tensorflow only). Venv without scikit-image/PySide6: reproduced exactly 4 failures before, 0 after. PR: see GitHub branch `claude/bold-cray-88h676`.
+
+
 ### 2026-12-01 UTC - Bad-section identifiers that match no file were silently ignored (Claude)
 Status: **done**
 - Root cause: `set_bad_sections_util` flagged only identifiers that matched; a typo matched nothing and was dropped without a message, so a section the user meant to exclude stayed in the angle/spacing fit. `auto=True` without an `nr` column raised a bare `KeyError('nr')`.
