@@ -5,6 +5,26 @@
 
 ## Completed
 
+### Task: Fix QStatusBar undefined annotation, stop active window timers on close, and fix onboarding QSettings boolean parsing
+- **Completed**: 2026-12-05
+- **Owner**: Antigravity
+- **Problem / Root Cause**:
+  - `DeepSliceMainWindow.status_bar_widget` (`DeepSlice/gui/main_window.py:3581`) annotated its return type as `QStatusBar`, which was not imported from `PySide6.QtWidgets` (ruff `F821`), causing `typing.get_type_hints()` to fail with `NameError`.
+  - `DeepSliceMainWindow.__init__` scheduled `_show_startup_dialogs` with an unparented `QTimer.singleShot(150, ...)` and `closeEvent()` did not stop `_prediction_clock_timer`, `_run_animation_timer`, or `toast_overlay._dismiss_timer`, allowing timers to fire after window close.
+  - `_show_startup_dialogs()` parsed `onboarding_complete` with `bool(settings.value("onboarding_complete", False))` instead of `self._setting_to_bool(...)`, causing string `"false"` values from `QSettings` to evaluate as `True`.
+- **Solution & Code Changes**:
+  - `DeepSlice/gui/main_window.py`:
+    - Imported `QStatusBar` from `PySide6.QtWidgets`.
+    - Replaced unparented `QTimer.singleShot(150, self._show_startup_dialogs)` with `self._startup_dialogs_timer = QTimer(self)` (`setSingleShot(True)`).
+    - Added `_stop_window_timers()` called from `closeEvent()` on accept to stop `_startup_dialogs_timer`, `_prediction_clock_timer`, `_run_animation_timer`, and `toast_overlay._dismiss_timer`.
+    - Updated `_show_startup_dialogs()` to parse `onboarding_complete` via `self._setting_to_bool(...)`.
+  - `tests/test_ui_accessibility_and_startup.py`:
+    - Added `test_status_bar_type_hint_timer_cleanup_and_onboarding_bool_setting` verifying `QStatusBar` type hint resolution, timer shutdown on `close()`, and string `"false"` onboarding handling.
+- **Test Results & Verification Evidence**:
+  - `python -m ruff check DeepSlice/gui/main_window.py tests/test_ui_accessibility_and_startup.py --select F821,F822,F823,E9,F63,F7,B023`: 0 errors (`All checks passed!`).
+  - `QT_QPA_PLATFORM=offscreen python -m pytest tests/ -q --tb=short`: 579 passed, 9 skipped, 0 errors.
+- **Status**: Completed
+
 ### Task: Confirmation dialogs action-verb modernization, dialog accessible descriptions, fullscreen preview and validation triggers, and deprecation remediation
 - **Completed**: 2026-11-23
 - **Owner**: Antigravity

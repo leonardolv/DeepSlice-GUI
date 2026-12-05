@@ -2295,3 +2295,55 @@ def test_action_verb_confirmations_and_dialog_accessible_descriptions(tmp_path):
     finally:
         win.close()
         win.deleteLater()
+
+
+def test_status_bar_type_hint_timer_cleanup_and_onboarding_bool_setting(monkeypatch):
+    """Verify QStatusBar type hint resolution, closeEvent timer cleanup, and string bool parsing."""
+    import typing
+    from PySide6.QtWidgets import QStatusBar
+    import DeepSlice.gui.main_window as mw_mod
+
+    hints = typing.get_type_hints(DeepSliceMainWindow.status_bar_widget.fget, globalns=vars(mw_mod))
+    assert hints.get("return") is QStatusBar
+
+    app = QApplication.instance() or QApplication([])
+    win = DeepSliceMainWindow()
+    prev_onboarding = win._settings.value("onboarding_complete", None)
+    prev_version = win._settings.value("last_seen_version", None)
+    try:
+        win._prediction_clock_timer.start(1000)
+        win._run_animation_timer.start(350)
+        win.toast_overlay._dismiss_timer.start(1000)
+        assert win._startup_dialogs_timer.isActive()
+        assert win._prediction_clock_timer.isActive()
+        assert win._run_animation_timer.isActive()
+        assert win.toast_overlay._dismiss_timer.isActive()
+
+        # Verify string "false" from QSettings does not suppress onboarding
+        assert win._setting_to_bool("false") is False
+        assert win._setting_to_bool("true") is True
+
+        shown = []
+        win._settings.setValue("onboarding_complete", "false")
+        win._settings.setValue("last_seen_version", win.app_version)
+        monkeypatch.setattr(win, "_show_onboarding_dialog", lambda: shown.append("onboarding"))
+        monkeypatch.setattr(win, "_show_whats_new_dialog", lambda *a: shown.append("whats_new"))
+        monkeypatch.delenv("QT_QPA_PLATFORM", raising=False)
+        monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+        win._show_startup_dialogs()
+        assert shown == ["onboarding"]
+    finally:
+        if prev_onboarding is None:
+            win._settings.remove("onboarding_complete")
+        else:
+            win._settings.setValue("onboarding_complete", prev_onboarding)
+        if prev_version is None:
+            win._settings.remove("last_seen_version")
+        else:
+            win._settings.setValue("last_seen_version", prev_version)
+        win.close()
+        assert not win._startup_dialogs_timer.isActive()
+        assert not win._prediction_clock_timer.isActive()
+        assert not win._run_animation_timer.isActive()
+        assert not win.toast_overlay._dismiss_timer.isActive()
+        win.deleteLater()

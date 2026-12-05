@@ -146,6 +146,8 @@ from PySide6.QtWidgets import (
 
     QStackedWidget,
 
+    QStatusBar,
+
     QTableWidget,
 
     QTableWidgetItem,
@@ -1763,7 +1765,10 @@ class DeepSliceMainWindow(QMainWindow):
 
         self._setup_tab_order()
 
-        QTimer.singleShot(150, self._show_startup_dialogs)
+        self._startup_dialogs_timer = QTimer(self)
+        self._startup_dialogs_timer.setSingleShot(True)
+        self._startup_dialogs_timer.timeout.connect(self._show_startup_dialogs)
+        self._startup_dialogs_timer.start(150)
 
         self._notify_startup_progress("Ready", 100)
 
@@ -6488,7 +6493,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         settings = self._settings
 
-        onboarding_complete = bool(settings.value("onboarding_complete", False))
+        onboarding_complete = self._setting_to_bool(settings.value("onboarding_complete", False))
 
         if not onboarding_complete:
 
@@ -6709,6 +6714,18 @@ class DeepSliceMainWindow(QMainWindow):
 
 
 
+    def _stop_window_timers(self) -> None:
+        """Stop active window timers when closing to prevent post-close callbacks."""
+        for attr in ("_startup_dialogs_timer", "_prediction_clock_timer", "_run_animation_timer"):
+            timer = getattr(self, attr, None)
+            if timer is not None and timer.isActive():
+                timer.stop()
+        toast = getattr(self, "toast_overlay", None)
+        if toast is not None:
+            dismiss_timer = getattr(toast, "_dismiss_timer", None)
+            if dismiss_timer is not None and dismiss_timer.isActive():
+                dismiss_timer.stop()
+
     def closeEvent(self, event):
 
         if getattr(self.state, "is_dirty", False):
@@ -6720,6 +6737,7 @@ class DeepSliceMainWindow(QMainWindow):
                 cancel_text="Cancel",
                 is_destructive=True,
             ):
+                self._stop_window_timers()
                 self._persist_window_preferences()
                 event.accept()
             else:
@@ -6727,6 +6745,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         else:
 
+            self._stop_window_timers()
             self._persist_window_preferences()
 
             event.accept()
