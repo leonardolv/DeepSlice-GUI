@@ -142,6 +142,12 @@ Status: **done**
 - Validation: new `tests/test_training_json_atomic.py` (previous file survives a failing write, no temp left); 58 training tests passed, 1 skipped (system python; the default python lacks pandas).
 
 
+### 2026-12-05 UTC - Replace unparented QTimer.singleShot callbacks, fix double-click copy button label lockup, and stop transient timers on close
+Status: **done** (Antigravity)
+- `DeepSlice/gui/main_window.py`: Replaced unparented `QTimer.singleShot` calls in `_copy_console`, `_copy_export_path`, and `_refresh_step_states` with parented `QTimer(self)` instances (`_copy_console_reset_timer`, `_copy_export_path_reset_timer`, `_step_highlight_timer`) stopped in `_stop_window_timers()`; extracted shared `_show_copy_button_feedback()` and `_reset_copy_button()` helpers so repeated rapid clicks preserve the original button label instead of locking on `"✓ Copied!"`; added `_clear_step_highlight()` with `RuntimeError` guards.
+- `tests/test_ui_accessibility_and_startup.py`: Added `test_transient_timers_double_click_copy_reset_and_close_cleanup` verifying rapid double-click label preservation, step highlight clearing, and closeEvent timer shutdown.
+- Validation: `ruff check DeepSlice/gui/main_window.py tests/test_ui_accessibility_and_startup.py --select F821,F822,F823,E9,F63,F7,B023` clean; `QT_QPA_PLATFORM=offscreen python -m pytest tests/ -q --tb=short` (580 passed, 9 skipped, 0 errors).
+
 ### 2026-12-05 UTC - Fix QStatusBar undefined annotation, closeEvent timer cleanup, and onboarding QSettings bool parsing
 Status: **done** (Antigravity)
 - `DeepSlice/gui/main_window.py`: Imported `QStatusBar` from `PySide6.QtWidgets` (fixing ruff `F821`); replaced unparented `QTimer.singleShot` with `self._startup_dialogs_timer`; added `_stop_window_timers()` invoked on accepted `closeEvent` to stop `_startup_dialogs_timer`, `_prediction_clock_timer`, `_run_animation_timer`, and `toast_overlay._dismiss_timer`; parsed `onboarding_complete` via `_setting_to_bool()`.

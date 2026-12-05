@@ -2347,3 +2347,57 @@ def test_status_bar_type_hint_timer_cleanup_and_onboarding_bool_setting(monkeypa
         assert not win._run_animation_timer.isActive()
         assert not win.toast_overlay._dismiss_timer.isActive()
         win.deleteLater()
+
+
+def test_transient_timers_double_click_copy_reset_and_close_cleanup():
+    """Verify copy button double-clicks preserve labels and transient timers stop on close."""
+    from PySide6.QtGui import QColor
+
+    QApplication.instance() or QApplication([])
+    win = DeepSliceMainWindow()
+    try:
+        # Rapid repeated clicks on Copy Console must preserve original label
+        original_console_text = win.copy_console_button.text()
+        win.console_output.setPlainText("log line 1")
+        win._copy_console()
+        assert win.copy_console_button.text() == "✓ Copied!"
+        assert win._copy_console_reset_timer.isActive()
+        win._copy_console()
+        assert win.copy_console_button.text() == "✓ Copied!"
+        win._reset_copy_console_button()
+        assert win.copy_console_button.text() == original_console_text
+
+        # Rapid repeated clicks on Copy Export Path must preserve original label
+        original_export_text = win.copy_export_path_button.text()
+        win.last_export_basepath = "/tmp/fake_export"
+        win._copy_export_path()
+        assert win.copy_export_path_button.text() == "✓ Copied!"
+        assert win._copy_export_path_reset_timer.isActive()
+        win._copy_export_path()
+        assert win.copy_export_path_button.text() == "✓ Copied!"
+        win._reset_copy_export_path_button()
+        assert win.copy_export_path_button.text() == original_export_text
+
+        # Step highlight timer activates on newly completed steps and clears cleanly
+        win.state.image_paths = ["slice_01.png"]
+        win._refresh_step_states()
+        assert win._step_highlight_timer.isActive()
+        assert 0 in win._highlighted_step_indices
+        win._clear_step_highlight()
+        assert win.step_list.item(0).background().color() == QColor("transparent")
+        assert len(win._highlighted_step_indices) == 0
+
+        # Re-arm all three transient timers and verify closeEvent stops all of them
+        win._copy_console()
+        win._copy_export_path()
+        win._step_highlight_timer.start()
+        assert win._copy_console_reset_timer.isActive()
+        assert win._copy_export_path_reset_timer.isActive()
+        assert win._step_highlight_timer.isActive()
+    finally:
+        win.close()
+        assert not win._copy_console_reset_timer.isActive()
+        assert not win._copy_export_path_reset_timer.isActive()
+        assert not win._step_highlight_timer.isActive()
+        win.deleteLater()
+

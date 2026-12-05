@@ -5,6 +5,24 @@
 
 ## Completed
 
+### Task: Replace unparented QTimer.singleShot callbacks, prevent copy-button label lockup on double-click, and stop transient timers on close
+- **Completed**: 2026-12-05
+- **Owner**: Antigravity
+- **Problem / Root Cause**:
+  - `_copy_console()`, `_copy_export_path()`, and `_refresh_step_states()` in `DeepSlice/gui/main_window.py` scheduled unparented `QTimer.singleShot` callbacks that were not stopped in `_stop_window_timers()`, allowing callbacks in `_copy_export_path()` and `_refresh_step_states()` to access deleted Qt widgets (`RuntimeError`) if the window closed before the timeout elapsed.
+  - Rapidly clicking `copy_console_button` or `copy_export_path_button` before the reset timer expired captured `"✓ Copied!"` as `original_text`, leaving the button permanently stuck on `"✓ Copied!"` instead of restoring `"Copy"` or `"Copy Path"`.
+- **Solution & Code Changes**:
+  - `DeepSlice/gui/main_window.py`:
+    - Added parented single-shot `QTimer(self)` instances (`_copy_console_reset_timer`, `_copy_export_path_reset_timer`, `_step_highlight_timer`) and stopped all three in `_stop_window_timers()` on `closeEvent()`.
+    - Added shared `_show_copy_button_feedback()` and `_reset_copy_button()` helpers so repeated copy clicks preserve the original button label and guard against `RuntimeError` on deleted widgets.
+    - Added `_clear_step_highlight()` tracking `_highlighted_step_indices` with `RuntimeError` guards instead of per-item unparented `QTimer.singleShot` lambdas.
+  - `tests/test_ui_accessibility_and_startup.py`:
+    - Added `test_transient_timers_double_click_copy_reset_and_close_cleanup` verifying double-click label preservation, step highlight reset, and timer shutdown on `win.close()`.
+- **Test Results & Verification Evidence**:
+  - `python -m ruff check DeepSlice/gui/main_window.py tests/test_ui_accessibility_and_startup.py --select F821,F822,F823,E9,F63,F7,B023`: 0 errors (`All checks passed!`).
+  - `QT_QPA_PLATFORM=offscreen python -m pytest tests/ -q --tb=short`: 580 passed, 9 skipped, 0 errors.
+- **Status**: Completed
+
 ### Task: Fix QStatusBar undefined annotation, stop active window timers on close, and fix onboarding QSettings boolean parsing
 - **Completed**: 2026-12-05
 - **Owner**: Antigravity

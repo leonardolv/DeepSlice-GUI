@@ -1713,6 +1713,24 @@ class DeepSliceMainWindow(QMainWindow):
 
         self._run_button_dots = 0
 
+        self._copy_console_default_text: Optional[str] = None
+        self._copy_console_reset_timer = QTimer(self)
+        self._copy_console_reset_timer.setSingleShot(True)
+        self._copy_console_reset_timer.setInterval(1500)
+        self._copy_console_reset_timer.timeout.connect(self._reset_copy_console_button)
+
+        self._copy_export_path_default_text: Optional[str] = None
+        self._copy_export_path_reset_timer = QTimer(self)
+        self._copy_export_path_reset_timer.setSingleShot(True)
+        self._copy_export_path_reset_timer.setInterval(2000)
+        self._copy_export_path_reset_timer.timeout.connect(self._reset_copy_export_path_button)
+
+        self._highlighted_step_indices: set = set()
+        self._step_highlight_timer = QTimer(self)
+        self._step_highlight_timer.setSingleShot(True)
+        self._step_highlight_timer.setInterval(320)
+        self._step_highlight_timer.timeout.connect(self._clear_step_highlight)
+
 
 
         self.app_version = "Unknown"
@@ -6716,7 +6734,14 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _stop_window_timers(self) -> None:
         """Stop active window timers when closing to prevent post-close callbacks."""
-        for attr in ("_startup_dialogs_timer", "_prediction_clock_timer", "_run_animation_timer"):
+        for attr in (
+            "_startup_dialogs_timer",
+            "_prediction_clock_timer",
+            "_run_animation_timer",
+            "_copy_console_reset_timer",
+            "_copy_export_path_reset_timer",
+            "_step_highlight_timer",
+        ):
             timer = getattr(self, attr, None)
             if timer is not None and timer.isActive():
                 timer.stop()
@@ -8386,29 +8411,38 @@ class DeepSliceMainWindow(QMainWindow):
 
 
 
+    def _show_copy_button_feedback(self, button_attr: str, text_attr: str, timer: QTimer) -> None:
+        """Temporarily show '✓ Copied!' on a copy button without clobbering its original label."""
+        button = getattr(self, button_attr, None)
+        if button is None:
+            return
+        current_text = button.text()
+        if getattr(self, text_attr, None) is None and current_text != "✓ Copied!":
+            setattr(self, text_attr, current_text)
+        button.setText("✓ Copied!")
+        timer.start()
+
+    def _reset_copy_button(self, button_attr: str, text_attr: str, fallback: str) -> None:
+        """Restore a copy button label after temporary feedback, ignoring deleted Qt widgets."""
+        default_text = getattr(self, text_attr, None) or fallback
+        setattr(self, text_attr, None)
+        try:
+            button = getattr(self, button_attr, None)
+            if button is not None:
+                button.setText(default_text)
+        except RuntimeError:
+            pass
+
     def _copy_console(self):
 
         QApplication.clipboard().setText(self.console_output.toPlainText())
+        self._show_copy_button_feedback(
+            "copy_console_button", "_copy_console_default_text", self._copy_console_reset_timer
+        )
 
-        if hasattr(self, "copy_console_button"):
-
-            original_text = self.copy_console_button.text()
-
-            self.copy_console_button.setText("✓ Copied!")
-
-            def _reset():
-
-                try:
-
-                    if hasattr(self, "copy_console_button"):
-
-                        self.copy_console_button.setText(original_text)
-
-                except RuntimeError:
-
-                    pass
-
-            QTimer.singleShot(1500, _reset)
+    def _reset_copy_console_button(self) -> None:
+        """Restore the console copy button text after temporary copied feedback."""
+        self._reset_copy_button("copy_console_button", "_copy_console_default_text", "Copy")
 
 
 
@@ -12431,6 +12465,20 @@ class DeepSliceMainWindow(QMainWindow):
 
 
 
+    def _clear_step_highlight(self) -> None:
+        """Clear temporary completion highlight backgrounds on sidebar steps."""
+        indices = list(self._highlighted_step_indices)
+        self._highlighted_step_indices.clear()
+        try:
+            if not hasattr(self, "step_list"):
+                return
+            for idx in indices:
+                item = self.step_list.item(idx)
+                if item is not None:
+                    item.setBackground(QColor("transparent"))
+        except RuntimeError:
+            pass
+
     def _refresh_step_states(self):
 
         max_unlocked = self._max_unlocked_step()
@@ -12482,26 +12530,11 @@ class DeepSliceMainWindow(QMainWindow):
 
 
             if idx in newly_completed:
-
                 item.setBackground(QColor("#1E6FFF"))
+                self._highlighted_step_indices.add(idx)
 
-                QTimer.singleShot(
-
-                    320,
-
-                    lambda i=idx: (
-
-                        self.step_list.item(i).setBackground(QColor("transparent"))
-
-                        if self.step_list.item(i) is not None
-
-                        else None
-
-                    ),
-
-                )
-
-
+        if newly_completed:
+            self._step_highlight_timer.start()
 
         self._update_step_guidance()
 
@@ -18296,12 +18329,13 @@ class DeepSliceMainWindow(QMainWindow):
         QApplication.clipboard().setText(target_file)
 
         self._show_toast(f"Copied export path: {target_file}", timeout_ms=3000)
+        self._show_copy_button_feedback(
+            "copy_export_path_button", "_copy_export_path_default_text", self._copy_export_path_reset_timer
+        )
 
-        original_text = self.copy_export_path_button.text()
-
-        self.copy_export_path_button.setText("✓ Copied!")
-
-        QTimer.singleShot(2000, lambda: self.copy_export_path_button.setText(original_text))
+    def _reset_copy_export_path_button(self) -> None:
+        """Restore the export path copy button text after temporary copied feedback."""
+        self._reset_copy_button("copy_export_path_button", "_copy_export_path_default_text", "Copy Path")
 
 
 
