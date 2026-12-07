@@ -150,19 +150,28 @@ def write_QUINT_JSON(
             return []
         return marker_value
 
-    alignment_metadata = [
-        {
-            "filename": fn,
-            "anchoring": list(alignment),
-            "height": h,
-            "width": w,
-            "nr": nr,
-            "markers": serialize_markers(marker),
-        }
-        for fn, alignment, nr, marker, h, w in zip(
-            df.Filenames, alignments, df.nr, markers, df.height, df.width
-        )
-    ]
+    def _is_missing(value):
+        try:
+            return bool(np.any(pd.isna(value)))
+        except (TypeError, ValueError):
+            return False
+
+    alignment_metadata = []
+    for fn, alignment, nr, marker, h, w in zip(
+        df.Filenames, alignments, df.nr, markers, df.height, df.width
+    ):
+        entry = {"filename": fn}
+        # An unaligned section has NaN anchoring. ``json`` would write the bare
+        # token ``NaN``, which is not valid JSON and breaks strict readers
+        # (QuickNII/Nutil); omit the key instead, as read_QUINT_JSON expects.
+        if not _is_missing(alignment):
+            entry["anchoring"] = [float(a) for a in alignment]
+        for key, value in (("height", h), ("width", w)):
+            if not _is_missing(value):
+                entry[key] = value
+        entry["nr"] = nr
+        entry["markers"] = serialize_markers(marker)
+        alignment_metadata.append(entry)
     QUINT_json = {
         "name": "",
         "target": target,
@@ -170,7 +179,7 @@ def write_QUINT_JSON(
         "slices": alignment_metadata,
     }
     _logger.info("Saving QUINT JSON to %s.json", filename)
-    write_json_atomic(filename + ".json", QUINT_json)
+    write_json_atomic(filename + ".json", QUINT_json, allow_nan=False)
 
 
 def read_QUINT_JSON(filename: str) -> pd.DataFrame:
