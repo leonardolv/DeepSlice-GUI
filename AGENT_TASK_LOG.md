@@ -16,6 +16,10 @@ here.
 
 ## In Progress
 
+### 2026-12-07 UTC - Scheduled run: full-suite sweep for robustness bugs (Claude)
+Status: **in progress** (branch `claude/bold-cray-dp0cse`)
+<!-- RESUME: run tests in small batches, pick a bug -->
+
 ## Completed
 
 ### 2026-12-04 UTC - Missing scikit-image was reported as "unreadable image" (4 env-dependent test failures)
