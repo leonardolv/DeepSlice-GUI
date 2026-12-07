@@ -18,6 +18,16 @@ here.
 
 ## Completed
 
+### 2026-12-07 UTC - QUINT JSON export wrote invalid `NaN` tokens for unaligned sections (Claude)
+Status: **done**
+
+**Root cause.** `write_QUINT_JSON` serialised NaN anchoring of unaligned sections with `json.dumps`, which emits the bare token `NaN` (not valid JSON); strict readers (QuickNII/Nutil) reject the whole file. `read_QUINT_JSON` already treats a missing `anchoring` key as unaligned.
+
+**Fix.** Omit `anchoring` (and NaN `height`/`width`) for such sections and write with `allow_nan=False` so any future NaN fails loudly instead of corrupting the file.
+
+**Validation.** New `tests/test_quint_json_unaligned.py` (strict-parse + round-trip); 590 passed, 9 skipped (Qt unavailable in sandbox, GUI tests error on qtbot fixture as before). PR: branch `claude/bold-cray-dp0cse`.
+
+
 ### 2026-12-04 UTC - Missing scikit-image was reported as "unreadable image" (4 env-dependent test failures)
 Status: **done** (Claude)
 
