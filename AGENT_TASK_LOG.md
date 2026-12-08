@@ -142,6 +142,12 @@ Status: **done**
 - Validation: new `tests/test_training_json_atomic.py` (previous file survives a failing write, no temp left); 58 training tests passed, 1 skipped (system python; the default python lacks pandas).
 
 
+### 2026-12-08 UTC - Fix PySide6/matplotlib Qt Backend Import Order Startup Crash
+Status: **done** (Antigravity)
+- `DeepSlice/gui/main_window.py`: Set `os.environ.setdefault("QT_API", "pyside6")` and moved `PySide6` imports before `matplotlib.backends.backend_qtagg` to prevent `ImportError: DLL load failed while importing QtCore` when competing Qt bindings are installed.
+- `tests/test_ui_accessibility_and_startup.py`: Added `test_main_window_imports_pyside6_before_matplotlib` verifying fresh-process import with `QT_API` unset.
+- Validation: `ruff check DeepSlice/gui/main_window.py tests/test_ui_accessibility_and_startup.py --select F821,F822,F823,E9,F63,F7,B023` clean (`All checks passed!`); `QT_QPA_PLATFORM=offscreen python -m pytest tests/ -q --tb=short` (581 passed, 9 skipped, 0 errors).
+
 ### 2026-12-05 UTC - Replace unparented QTimer.singleShot callbacks, fix double-click copy button label lockup, and stop transient timers on close
 Status: **done** (Antigravity)
 - `DeepSlice/gui/main_window.py`: Replaced unparented `QTimer.singleShot` calls in `_copy_console`, `_copy_export_path`, and `_refresh_step_states` with parented `QTimer(self)` instances (`_copy_console_reset_timer`, `_copy_export_path_reset_timer`, `_step_highlight_timer`) stopped in `_stop_window_timers()`; extracted shared `_show_copy_button_feedback()` and `_reset_copy_button()` helpers so repeated rapid clicks preserve the original button label instead of locking on `"✓ Copied!"`; added `_clear_step_highlight()` with `RuntimeError` guards.

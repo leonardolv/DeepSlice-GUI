@@ -2401,3 +2401,25 @@ def test_transient_timers_double_click_copy_reset_and_close_cleanup():
         assert not win._step_highlight_timer.isActive()
         win.deleteLater()
 
+
+def test_main_window_imports_pyside6_before_matplotlib():
+    import subprocess
+    import sys
+
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import os; os.environ.pop('QT_API', None); "
+                "from DeepSlice.gui.main_window import DeepSliceMainWindow; "
+                "assert os.environ.get('QT_API') == 'pyside6'"
+            ),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+
+

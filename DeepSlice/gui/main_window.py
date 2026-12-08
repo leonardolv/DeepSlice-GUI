@@ -22,9 +22,7 @@ from typing import Callable, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
-
-from matplotlib.figure import Figure
+os.environ.setdefault("QT_API", "pyside6")
 
 from PySide6.QtCore import (
 
@@ -163,6 +161,10 @@ from PySide6.QtWidgets import (
     QSpinBox,
 
 )
+
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
+
+from matplotlib.figure import Figure
 
 from PIL import Image
 

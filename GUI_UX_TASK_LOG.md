@@ -5,6 +5,21 @@
 
 ## Completed
 
+### Task: Fix PySide6/matplotlib Qt backend import order startup crash in DeepSliceMainWindow
+- **Completed**: 2026-12-08
+- **Owner**: Antigravity
+- **Problem / Root Cause**:
+  - `DeepSlice/gui/main_window.py` imported `matplotlib.backends.backend_qtagg` before importing `PySide6` and without defaulting `QT_API=pyside6`. In Python environments where another Qt binding (such as PyQt6) is also installed, Matplotlib loaded the competing Qt binding's `Qt6Core.dll` first, causing `from PySide6.QtCore import ...` to crash on startup with `ImportError: DLL load failed while importing QtCore: The specified procedure could not be found`.
+- **Solution & Code Changes**:
+  - `DeepSlice/gui/main_window.py`:
+    - Set `os.environ.setdefault("QT_API", "pyside6")` and moved `PySide6` imports ahead of `matplotlib.backends.backend_qtagg`.
+  - `tests/test_ui_accessibility_and_startup.py`:
+    - Added `test_main_window_imports_pyside6_before_matplotlib` verifying clean subprocess import of `DeepSliceMainWindow` with `QT_API` unset and confirming `QT_API == "pyside6"`.
+- **Test Results & Verification Evidence**:
+  - `python -m ruff check DeepSlice/gui/main_window.py tests/test_ui_accessibility_and_startup.py --select F821,F822,F823,E9,F63,F7,B023`: 0 errors (`All checks passed!`).
+  - `QT_QPA_PLATFORM=offscreen python -m pytest tests/ -q --tb=short`: 581 passed, 9 skipped, 0 errors.
+- **Status**: Completed
+
 ### Task: Replace unparented QTimer.singleShot callbacks, prevent copy-button label lockup on double-click, and stop transient timers on close
 - **Completed**: 2026-12-05
 - **Owner**: Antigravity
