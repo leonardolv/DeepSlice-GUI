@@ -19,6 +19,9 @@ def write_QuickNII_XML(df: pd.DataFrame, filename: str, aligner: str) -> None:
     df_temp = df.copy()
     if "nr" not in df_temp.columns:
         df_temp["nr"] = np.arange(len(df_temp)) + 1
+    df_aligned = df_temp[
+        ["ox", "oy", "oz", "ux", "uy", "uz", "vx", "vy", "vz"]
+    ].notna().all(axis=1)
     df_temp[["ox", "oy", "oz", "ux", "uy", "uz", "vx", "vy", "vz", "nr"]] = df_temp[
         ["ox", "oy", "oz", "ux", "uy", "uz", "vx", "vy", "vz", "nr"]
     ].astype(str)
@@ -63,18 +66,18 @@ def write_QuickNII_XML(df: pd.DataFrame, filename: str, aligner: str) -> None:
         },
     )
 
-    for row in out_df.itertuples(index=False):
-        ET.SubElement(
-            root,
-            "slice",
-            attrib={
-                "anchoring": str(row.anchoring),
-                "filename": str(row.filename),
-                "height": str(row.height),
-                "width": str(row.width),
-                "nr": str(row.nr),
-            },
-        )
+    for row, aligned in zip(out_df.itertuples(index=False), df_aligned.to_numpy()):
+        attrib = {}
+        # An unaligned section has NaN anchoring; writing "ox=nan&..." produces
+        # a file QuickNII cannot use. Omit the attribute, as QuickNII does.
+        if aligned:
+            attrib["anchoring"] = str(row.anchoring)
+        attrib["filename"] = str(row.filename)
+        for key in ("height", "width"):
+            if not pd.isna(getattr(row, key)):
+                attrib[key] = str(getattr(row, key))
+        attrib["nr"] = str(row.nr)
+        ET.SubElement(root, "slice", attrib=attrib)
 
     tree = ET.ElementTree(root)
     write_file_atomic(
@@ -97,11 +100,14 @@ def read_QuickNII_XML(filename: str) -> pd.DataFrame:
     df = pd.read_xml(io.StringIO(raw), parser="etree")
 
     if "anchoring" not in df.columns:
-        raise ValueError("Invalid QuickNII XML: missing 'anchoring' field")
+        if "filename" not in df.columns:
+            raise ValueError("Invalid QuickNII XML: missing 'anchoring' field")
+        # Every section unaligned: no slice carries an anchoring attribute.
+        df = df.assign(anchoring="")
 
     vector_columns = ["ox", "oy", "oz", "ux", "uy", "uz", "vx", "vy", "vz"]
     parsed_anchoring = []
-    for anchoring in df["anchoring"].astype(str).values:
+    for anchoring in df["anchoring"].fillna("").astype(str).values:
         key_values = {}
         for item in anchoring.split("&"):
             if "=" not in item:
