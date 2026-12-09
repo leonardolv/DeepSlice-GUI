@@ -18,6 +18,15 @@ here.
 
 ## Completed
 
+### 2026-12-09 UTC - QuickNII XML export wrote `ox=nan&...` anchoring for unaligned sections (Claude)
+Status: **done**
+
+**Root cause.** `write_QuickNII_XML` stringified NaN anchoring/height/width, producing `anchoring="ox=nan&..."` that QuickNII cannot use (the JSON exporter was fixed on 2026-12-07, the XML twin was not). A file where every section was unaligned also could not be re-read (`missing 'anchoring'`).
+
+**Fix.** Omit `anchoring` (and NaN height/width) for unaligned sections; the reader tolerates missing/NaN anchoring, including all-unaligned files.
+
+**Validation.** New `tests/test_quicknii_xml_unaligned.py`; non-Qt suite 508 passed (remaining errors/failure are PySide6/libEGL absent in sandbox, same on clean tree).
+
 ### 2026-12-07 UTC - QUINT JSON export wrote invalid `NaN` tokens for unaligned sections (Claude)
 Status: **done**
 
