@@ -17,6 +17,10 @@ def write_QuickNII_XML(df: pd.DataFrame, filename: str, aligner: str) -> None:
     Converts a pandas DataFrame to a quickNII compatible XML
     """
     df_temp = df.copy()
+    # Image size is optional metadata; a frame without it must still export.
+    for size_column in ("height", "width"):
+        if size_column not in df_temp.columns:
+            df_temp[size_column] = np.nan
     if "nr" not in df_temp.columns:
         df_temp["nr"] = np.arange(len(df_temp)) + 1
     df_aligned = df_temp[
@@ -139,6 +143,10 @@ def write_QUINT_JSON(
         # make later index-based spacing believe real section numbers exist.
         df = df.copy()
         df["nr"] = np.arange(len(df)) + 1
+    for size_column in ("height", "width"):
+        if size_column not in df.columns:
+            df = df.copy()
+            df[size_column] = np.nan
     alignments = df[["ox", "oy", "oz", "ux", "uy", "uz", "vx", "vy", "vz"]].values
     if "markers" in df.columns:
         markers = df.markers.values

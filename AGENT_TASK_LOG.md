@@ -18,6 +18,16 @@ here.
 
 ## Completed
 
+### 2026-12-10 UTC - QuickNII XML/QUINT JSON exporters crashed when the frame had no height/width columns (Claude)
+Status: **done**
+
+**Root cause.** Both writers read `df.height`/`df.width` unconditionally, so a predictions frame without image-size columns raised `AttributeError` instead of exporting.
+
+**Fix.** Missing size columns are treated as unknown and omitted from the output (as already done for NaN values).
+
+**Validation.** New `tests/test_quicknii_missing_size_columns.py` (red before, green after); with the other QuickNII/QUINT tests 10 passed (`-p no:pytest-qt`, Qt unavailable in sandbox).
+
+
 ### 2026-12-09 UTC - QuickNII XML export wrote `ox=nan&...` anchoring for unaligned sections (Claude)
 Status: **done**
 
