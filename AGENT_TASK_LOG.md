@@ -24,6 +24,16 @@ Status: **done** (Claude)
 - Fix: only `ImportError` (TF optional) is silent; any other failure logs a warning naming the seed and error. Added two tests in `tests/test_training_utils.py` (warning logged on Keras failure; silent when TF missing); the first failed before the fix.
 - Validation: `pytest tests/test_training_utils.py tests/test_training_pipeline.py` 47 passed. Full suite: 3 pre-existing failures in `test_neural_network_utils.py` caused by scikit-image missing in this sandbox (unrelated). Ruff findings (67) are pre-existing, none introduced.
 
+### 2026-12-10 UTC - QuickNII XML/QUINT JSON exporters crashed when the frame had no height/width columns (Claude)
+Status: **done**
+
+**Root cause.** Both writers read `df.height`/`df.width` unconditionally, so a predictions frame without image-size columns raised `AttributeError` instead of exporting.
+
+**Fix.** Missing size columns are treated as unknown and omitted from the output (as already done for NaN values).
+
+**Validation.** New `tests/test_quicknii_missing_size_columns.py` (red before, green after); with the other QuickNII/QUINT tests 10 passed (`-p no:pytest-qt`, Qt unavailable in sandbox).
+
+
 ### 2026-12-09 UTC - QuickNII XML export wrote `ox=nan&...` anchoring for unaligned sections (Claude)
 Status: **done**
 
