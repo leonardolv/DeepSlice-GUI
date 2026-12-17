@@ -112,10 +112,16 @@ def propagate_angles(df, method, species):
     temp = df.copy()
     if "bad_section" in temp:
         temp = temp[~temp["bad_section"].astype(bool)]
+    # A section without anchoring (unaligned, e.g. loaded from a partially
+    # aligned QuickNII/QUINT file) has NaN vectors. Left in, it turns the mean
+    # angle into NaN, which ``set_angles`` then writes over every section.
+    coordinate_columns = ["ox", "oy", "oz", "ux", "uy", "uz", "vx", "vy", "vz"]
+    temp = temp[temp[coordinate_columns].notna().all(axis=1)]
     if len(temp) == 0:
         raise ValueError(
             "Cannot propagate angles: no usable sections (all sections are "
-            "flagged as bad or there are no predictions). Unflag at least one section."
+            "flagged as bad, unaligned, or there are no predictions). "
+            "Unflag or align at least one section."
         )
     DV_angle_list, ML_angle_list = calculate_angles(temp)
 
