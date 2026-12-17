@@ -18,6 +18,15 @@ here.
 
 ## Completed
 
+### 2026-12-17 UTC - Propagating angles wiped the whole series when one section was unaligned (Claude)
+Status: **done**
+
+**Root cause.** `angle_methods.propagate_angles` excluded bad sections but not unaligned ones (NaN anchoring, e.g. from a partially aligned QuickNII/QUINT file). With `mean`, the NaN angles made the mean NaN and `set_angles` wrote NaN over every section; with `weighted_mean` it raised `cannot convert float NaN to integer`. `DSModel.propagate_angles` also compared coordinates with `np.allclose` without `equal_nan`, so a series with an unaligned section always reported non-convergence (DS-008).
+
+**Fix.** Unaligned sections are left out of the angle fit (and stay unaligned); the convergence check uses `equal_nan=True`; the no-usable-sections error mentions unaligned sections.
+
+**Validation.** New `tests/test_propagate_angles_unaligned_sections.py` (6 tests, all red before, green after). Full suite with PySide6 installed (offscreen): 600 passed, 9 skipped. Not fixed: `space_according_to_index` still raises on unaligned sections (backlog). PR: see branch `claude/bold-cray-cdrkve`.
+
 ### 2026-12-10 UTC - QuickNII XML/QUINT JSON exporters crashed when the frame had no height/width columns (Claude)
 Status: **done**
 
@@ -287,3 +296,5 @@ Status: **done** (Antigravity)
 - Validation: Verified headlessly with `python -m pytest tests/test_ui_accessibility_and_startup.py -v` (18 passed in 5.41s, 0 errors).
 
 ## Backlog
+
+- `space_according_to_index` (and `enforce_section_ordering` depth sort) fail or misbehave when a section is unaligned (NaN anchoring); exclude such sections like `propagate_angles` does.
