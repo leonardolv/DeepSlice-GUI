@@ -382,7 +382,13 @@ class DSModel:
                 dtype=float
             )
             if np.allclose(
-                updated_coordinates, previous_coordinates, atol=tolerance, rtol=0
+                updated_coordinates,
+                previous_coordinates,
+                atol=tolerance,
+                rtol=0,
+                # Unaligned sections stay NaN; NaN != NaN would otherwise
+                # report non-convergence for any series that contains one.
+                equal_nan=True,
             ):
                 return True
         else:
