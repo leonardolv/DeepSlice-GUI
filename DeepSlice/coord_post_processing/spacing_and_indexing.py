@@ -10,6 +10,8 @@ from ..metadata import metadata_loader
 
 _logger = logging.getLogger(__name__)
 
+COORDINATE_COLUMNS = ["ox", "oy", "oz", "ux", "uy", "uz", "vx", "vy", "vz"]
+
 
 def trim_mean(arr: np.array, percent: int) -> float:
     """ "
@@ -171,36 +173,36 @@ def enforce_section_ordering(predictions, species="mouse"):
     )
     if len(predictions) == 1:
         raise ValueError("Only one section found, cannot space according to index")
-    else:
-        predictions = predictions.reset_index(drop=True)
-        depths = calculate_brain_center_depths(predictions, species=species)
-        depths = np.array(depths)
-        direction = determine_direction_of_indexing(depths)
-        predictions["depths"] = depths
+    predictions = predictions.reset_index(drop=True)
+    # A section without anchoring (unaligned, e.g. loaded from a partially
+    # aligned QuickNII/QUINT file) has NaN vectors and no depth. Sorting by
+    # depth would push its NaN onto an aligned section, so it is left out of
+    # the reordering and keeps its own (NaN) position.
+    aligned = _aligned_mask(predictions)
+    if aligned.sum() < 2:
+        raise ValueError(
+            "At least two aligned sections are required to enforce index order"
+        )
+    depths = np.array(calculate_brain_center_depths(predictions, species=species))
+    direction = determine_direction_of_indexing(depths[aligned.to_numpy()])
+    predictions["depths"] = depths
+    ascending = direction == "rostro-caudal"
 
-        temp = predictions.copy()
-        if direction == "caudal-rostro":
-            ascending = False
-        if direction == "rostro-caudal":
-            ascending = True
-        if "bad_section" in temp.columns:
-            temp_good = temp[temp["bad_section"] == False].copy().reset_index(drop=True)
-            temp_good_copy = temp_good.copy()
-            temp_good_copy = temp_good_copy.sort_values(
-                by=["depths"], ascending=ascending
-            ).reset_index(drop=True)
-            temp_good["oy"] = temp_good_copy["oy"]
-
-            predictions.loc[predictions["bad_section"] == False, "oy"] = temp_good[
-                "oy"
-            ].values
-        else:
-            temp = temp.sort_values(by=["depths"], ascending=ascending).reset_index(
-                drop=True
-            )
-
-            predictions["oy"] = temp["oy"].values
+    usable = aligned.copy()
+    if "bad_section" in predictions.columns:
+        usable &= ~predictions["bad_section"].astype(bool)
+    sorted_oy = (
+        predictions.loc[usable]
+        .sort_values(by=["depths"], ascending=ascending)["oy"]
+        .to_numpy()
+    )
+    predictions.loc[usable, "oy"] = sorted_oy
     return predictions
+
+
+def _aligned_mask(predictions) -> pd.Series:
+    """Rows whose nine anchoring values are all present (not NaN)."""
+    return predictions[COORDINATE_COLUMNS].notna().all(axis=1)
 
 
 def space_according_to_index(
@@ -233,6 +235,11 @@ def space_according_to_index(
         )
     else:
         predictions = enforce_section_ordering(predictions, species=species)
+        # Unaligned sections (NaN anchoring) have no depth to space; they are
+        # left out of the fit and keep their NaN position.
+        aligned = _aligned_mask(predictions)
+        everything = predictions
+        predictions = predictions.loc[aligned].reset_index(drop=True)
         # Read the flags only after sorting by section number: they are paired
         # positionally with ``depths``/``nr`` below.
         if "bad_section" in predictions.columns:
@@ -265,7 +272,10 @@ def space_according_to_index(
             predictions["nr"], depths, section_thickness, bad_sections, species=species
         )
         distance_to_ideal = calculated_spacing - depths
-        predictions["oy"] = predictions["oy"] + distance_to_ideal
+        everything.loc[aligned, "oy"] = (
+            predictions["oy"] + distance_to_ideal
+        ).to_numpy()
+        predictions = everything
     return predictions
 
 

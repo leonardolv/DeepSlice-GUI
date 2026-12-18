@@ -18,6 +18,16 @@ here.
 
 ## Completed
 
+### 2026-12-18 UTC - Index ordering/spacing broke on unaligned sections (Claude)
+Status: **done**
+
+**Root cause.** `enforce_section_ordering` sorted by depth including unaligned sections (NaN anchoring), so the NaN depth sorted last and the unaligned section's NaN `oy` was written onto an aligned section; the NaN also made the indexing direction come out wrong. `space_according_to_index` raised `cannot convert float NaN to integer` in the depth weighting.
+
+**Fix.** Both functions now work on aligned sections only; unaligned sections keep their NaN position. Fewer than two aligned sections gives a clear error.
+
+**Validation.** New `tests/test_spacing_unaligned_sections.py` (8 tests, all red before, green after). Full suite offscreen: 605 passed, 12 skipped. PR: https://github.com/leonardolv/DeepSlice-GUI/pulls (branch `claude/bold-cray-j27oxv`).
+
+
 ### 2026-12-17 UTC - Propagating angles wiped the whole series when one section was unaligned (Claude)
 Status: **done**
 
@@ -297,4 +307,4 @@ Status: **done** (Antigravity)
 
 ## Backlog
 
-- `space_according_to_index` (and `enforce_section_ordering` depth sort) fail or misbehave when a section is unaligned (NaN anchoring); exclude such sections like `propagate_angles` does.
+- ~~`space_according_to_index` / `enforce_section_ordering` with unaligned sections~~ done 2026-12-18.
