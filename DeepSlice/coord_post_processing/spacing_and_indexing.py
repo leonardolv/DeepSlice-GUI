@@ -385,15 +385,22 @@ def set_bad_sections_util(
 
     if auto:
         df["depths"] = calculate_brain_center_depths(df, species=species)
-        x = df["nr"].values
-        y = df["depths"].values
-        m, b = np.polyfit(x, y, 1)
-        residuals = y - (m * x + b)
-        # Floor the cutoff at floating-point noise: for a (near) perfectly linear
-        # series std(residuals) is ~1e-14 and rounding error alone would flag
-        # most or all sections as outliers.
-        noise_floor = 1e-9 * max(1.0, float(np.ptp(y)))
-        outliers = np.abs(residuals) > max(1.5 * np.std(residuals), noise_floor)
+        # Unaligned sections (NaN anchoring) have no depth to judge; fit and
+        # flag on the aligned ones only, otherwise the NaNs poison polyfit.
+        aligned = _aligned_mask(df).to_numpy(dtype=bool)
+        outliers = np.zeros(len(df), dtype=bool)
+        if aligned.sum() >= 2:
+            x = df["nr"].values[aligned].astype(float)
+            y = df["depths"].values[aligned]
+            m, b = np.polyfit(x, y, 1)
+            residuals = y - (m * x + b)
+            # Floor the cutoff at floating-point noise: for a (near) perfectly
+            # linear series std(residuals) is ~1e-14 and rounding error alone
+            # would flag most or all sections as outliers.
+            noise_floor = 1e-9 * max(1.0, float(np.ptp(y)))
+            outliers[aligned] = np.abs(residuals) > max(
+                1.5 * np.std(residuals), noise_floor
+            )
         df["bad_section"] = df["bad_section"].astype(bool) | outliers
 
     df["bad_section"] = df["bad_section"].astype(bool) | manual_bad_section_mask

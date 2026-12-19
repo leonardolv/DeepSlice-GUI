@@ -24,6 +24,18 @@ Status: **done** (Claude)
 - Fix: only `ImportError` (TF optional) is silent; any other failure logs a warning naming the seed and error. Added two tests in `tests/test_training_utils.py` (warning logged on Keras failure; silent when TF missing); the first failed before the fix.
 - Validation: `pytest tests/test_training_utils.py tests/test_training_pipeline.py` 47 passed. Full suite: 3 pre-existing failures in `test_neural_network_utils.py` caused by scikit-image missing in this sandbox (unrelated). Ruff findings (67) are pre-existing, none introduced.
 
+### 2026-12-18 UTC - Auto bad-section detection ignored outliers when any section was unaligned
+Status: **done** (Claude)
+
+**Audit.** Checked every reader of anchoring columns (`set_bad_sections_util`, angle propagation incl. the convergence loop, QuickNII/QUINT exporters, `main.py`, GUI state). Only the auto bad-section path was still broken; the rest already handle NaN (#74-#76).
+
+**Root cause.** `set_bad_sections_util(auto=True)` fitted `np.polyfit` over depths that were NaN for unaligned sections, so every residual was NaN and real outliers were silently never flagged.
+
+**Fix.** The fit and outlier test run on aligned rows only (reusing `_aligned_mask`); unaligned sections are not flagged.
+
+**Validation.** New `tests/test_auto_bad_sections_unaligned.py` (outlier test fails before the fix); full suite 607 passed, 12 skipped.
+
+
 ### 2026-12-18 UTC - Index ordering/spacing broke on unaligned sections (Claude)
 Status: **done**
 
