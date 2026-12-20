@@ -212,8 +212,10 @@ def read_QUINT_JSON(filename: str) -> pd.DataFrame:
     alignments = [
         row["anchoring"] if "anchoring" in row else 9 * [np.nan] for row in sections
     ]
-    height = [row["height"] if "height" in row else [] for row in sections]
-    width = [row["width"] if "width" in row else [] for row in sections]
+    # Image size is optional in the file; NaN (not []) marks it as missing so
+    # both writers omit it instead of emitting "height": [] or crashing.
+    height = [row["height"] if "height" in row else np.nan for row in sections]
+    width = [row["width"] if "width" in row else np.nan for row in sections]
     filenames = [row["filename"] if "filename" in row else [] for row in sections]
     section_numbers = [row["nr"] if "nr" in row else [] for row in sections]
     markers = [row["markers"] if "markers" in row else [] for row in sections]

@@ -17,6 +17,15 @@ here.
 ## In Progress
 
 ## Completed
+### 2026-12-20 UTC - QUINT JSON without height/width broke re-export
+Status: **done** (Claude)
+
+**Root cause.** `read_QUINT_JSON` filled absent optional `height`/`width` with `[]`. `write_QuickNII_XML` then raised `ValueError` (truth value of an empty array) on `pd.isna`, and `write_QUINT_JSON` wrote `"height": []`.
+
+**Fix.** Missing sizes load as NaN, which both writers already omit.
+
+**Validation.** New `tests/test_quint_json_missing_size.py` (3 tests, red before); full suite 606 passed, 9 skipped (7 qtbot errors only because Qt libs are unavailable in the sandbox). PR: branch `claude/bold-cray-y4cj8t`.
+
 
 ### 2026-12-18 UTC - Auto bad-section detection ignored outliers when any section was unaligned
 Status: **done** (Claude)
