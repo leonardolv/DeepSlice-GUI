@@ -17,15 +17,24 @@ here.
 ## In Progress
 
 ## Completed
-
-### 2026-12-20 UTC - QUINT JSON slices without size/nr produced `"height": []` and crashed the XML export
+### 2026-12-20 UTC - QUINT JSON without height/width broke re-export
 Status: **done** (Claude)
 
-**Root cause.** `read_QUINT_JSON` defaulted a missing `height`/`width`/`nr` to `[]`. An empty list is not "missing" to the writers: `write_QUINT_JSON` emitted `"height": []`, and `write_QuickNII_XML` raised `ValueError: truth value of an empty array is ambiguous`.
+**Root cause.** `read_QUINT_JSON` filled absent optional `height`/`width` with `[]`. `write_QuickNII_XML` then raised `ValueError` (truth value of an empty array) on `pd.isna`, and `write_QUINT_JSON` wrote `"height": []`.
 
-**Fix.** Missing height/width read as NaN (omitted on write); missing `nr` falls back to the 1-based position.
+**Fix.** Missing sizes load as NaN, which both writers already omit.
 
-**Validation.** New `tests/test_quint_json_missing_size.py` (3 tests, red before, green after); full suite run offscreen.
+**Validation.** New `tests/test_quint_json_missing_size.py` (3 tests, red before); full suite 606 passed, 9 skipped (7 qtbot errors only because Qt libs are unavailable in the sandbox). PR: branch `claude/bold-cray-y4cj8t`.
+
+
+### 2026-12-20 UTC - QUINT JSON slices without `nr` were read as `[]`
+Status: **done** (Claude)
+
+**Root cause.** `read_QUINT_JSON` defaulted a missing `nr` to `[]`, which showed up as `nr="[]"` in the XML export. The height/width half of this was fixed concurrently in #78 and is not claimed here.
+
+**Fix.** A missing `nr` falls back to the 1-based position.
+
+**Validation.** New `tests/test_quint_json_missing_nr.py`; full suite run offscreen.
 
 ### 2026-12-18 UTC - Auto bad-section detection ignored outliers when any section was unaligned
 Status: **done** (Claude)

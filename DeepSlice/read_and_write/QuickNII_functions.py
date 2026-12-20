@@ -212,12 +212,12 @@ def read_QUINT_JSON(filename: str) -> pd.DataFrame:
     alignments = [
         row["anchoring"] if "anchoring" in row else 9 * [np.nan] for row in sections
     ]
-    # A slice without size information is NaN (missing), not an empty list: an
-    # empty list is not "missing" to the writers, which then emitted
-    # ``"height": []`` in JSON and crashed the XML export.
+    # Image size is optional in the file; NaN (not []) marks it as missing so
+    # both writers omit it instead of emitting "height": [] or crashing.
     height = [row["height"] if "height" in row else np.nan for row in sections]
     width = [row["width"] if "width" in row else np.nan for row in sections]
     filenames = [row["filename"] if "filename" in row else [] for row in sections]
+    # A missing section number falls back to the 1-based position, not [].
     section_numbers = [
         row["nr"] if "nr" in row else index + 1 for index, row in enumerate(sections)
     ]
