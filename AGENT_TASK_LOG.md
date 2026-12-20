@@ -18,6 +18,15 @@ here.
 
 ## Completed
 
+### 2026-12-20 UTC - QUINT JSON slices without size/nr produced `"height": []` and crashed the XML export
+Status: **done** (Claude)
+
+**Root cause.** `read_QUINT_JSON` defaulted a missing `height`/`width`/`nr` to `[]`. An empty list is not "missing" to the writers: `write_QUINT_JSON` emitted `"height": []`, and `write_QuickNII_XML` raised `ValueError: truth value of an empty array is ambiguous`.
+
+**Fix.** Missing height/width read as NaN (omitted on write); missing `nr` falls back to the 1-based position.
+
+**Validation.** New `tests/test_quint_json_missing_size.py` (3 tests, red before, green after); full suite run offscreen.
+
 ### 2026-12-18 UTC - Auto bad-section detection ignored outliers when any section was unaligned
 Status: **done** (Claude)
 
