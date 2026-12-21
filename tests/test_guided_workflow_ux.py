@@ -75,3 +75,72 @@ def test_top_bar_utility_buttons_show_their_names(win):
         assert btn.toolButtonStyle() == Qt.ToolButtonTextBesideIcon
         assert btn.text()
     assert win.hardware_mode_label.text().startswith("Runs on:")
+
+
+def _small_sections(tmp_path):
+    from PIL import Image
+    first = tmp_path / "set_a"
+    second = tmp_path / "set_b"
+    first.mkdir()
+    second.mkdir()
+    a = first / "brain_s001.png"
+    b = second / "brain_s002.png"
+    Image.new("RGB", (16, 16), "white").save(a)
+    Image.new("RGB", (16, 16), "gray").save(b)
+    return a, b
+
+
+def test_preflight_blocks_duplicate_basenames_even_without_numbering(win, tmp_path, monkeypatch):
+    from PIL import Image
+    a, b = _small_sections(tmp_path)
+    duplicate = b.with_name(a.name.upper())
+    Image.new("RGB", (16, 16), "black").save(duplicate)
+    win.state.set_images([str(a), str(duplicate)])
+    win.enable_section_numbers_checkbox.setChecked(False)
+    win._update_run_button_state()
+    assert not win.run_alignment_button.isEnabled()
+    assert "Duplicate image filename" in win.run_blocker_label.text()
+    messages = []
+    monkeypatch.setattr(win, "_actionable_warning", lambda **kw: messages.append(kw))
+    monkeypatch.setattr(win, "_track_worker", lambda *_: pytest.fail("Started worker for duplicate filenames"))
+    win._run_alignment()
+    assert any("Duplicate image filename" in msg["message"] for msg in messages)
+
+
+def test_deleted_after_validation_is_blocked_before_worker_start(win, tmp_path, monkeypatch):
+    a, b = _small_sections(tmp_path)
+    win.state.set_images([str(a), str(b)])
+    win.enable_section_numbers_checkbox.setChecked(False)
+    errors, _warnings = win._validate_before_prediction()
+    assert not errors
+    b.unlink()
+    messages = []
+    monkeypatch.setattr(win, "_actionable_warning", lambda **kw: messages.append(kw))
+    monkeypatch.setattr(win, "_track_worker", lambda *_: pytest.fail("Started worker with missing input"))
+    win._start_prediction_worker()
+    assert any("missing or is not a file" in msg["message"] for msg in messages)
+    assert not win.run_alignment_button.isEnabled()
+
+
+def test_rat_ensemble_disabled_and_programmatic_mismatch_blocked(win, tmp_path):
+    a, b = _small_sections(tmp_path)
+    win.state.set_images([str(a), str(b)])
+    assert win.select_species("rat")
+    assert not win.ensemble_checkbox.isEnabled()
+    assert not win.ensemble_checkbox.isChecked()
+    win.ensemble_checkbox.setChecked(True)  # restored or otherwise inconsistent UI state
+    errors, _warnings = win._validate_before_prediction()
+    assert any("Ensemble prediction is not supported" in error for error in errors)
+    assert not win.run_alignment_button.isEnabled()
+
+
+def test_export_recovery_action_dispatches_full_preflight(win, monkeypatch):
+    callbacks = []
+    monkeypatch.setattr(win, "_run_alignment", lambda: callbacks.append("preflight"))
+    monkeypatch.setattr(win, "_start_prediction_worker", lambda: pytest.fail("Bypassed preflight"))
+    def warning(**kwargs):
+        kwargs["actions"][0][1]()
+    monkeypatch.setattr(win, "_actionable_warning", warning)
+    win.state.predictions = None
+    win._export_predictions()
+    assert callbacks == ["preflight"]

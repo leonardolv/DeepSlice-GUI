@@ -8788,9 +8788,10 @@ class DeepSliceMainWindow(QMainWindow):
         self.ensemble_checkbox.setAccessibleName("Ensemble Prediction")
         self.ensemble_checkbox.setToolTip("Run multi-model ensemble for higher confidence predictions")
 
-        self.ensemble_checkbox.setChecked(True)
+        self.ensemble_checkbox.setChecked(self.state.supports_ensemble())
+        self.ensemble_checkbox.setEnabled(self.state.supports_ensemble())
 
-        self.ensemble_checkbox.toggled.connect(self._update_processing_estimate)
+        self.ensemble_checkbox.toggled.connect(self._update_run_button_state)
 
         self.ensemble_help_button = QToolButton()
 
@@ -8825,7 +8826,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.secondary_model_checkbox.setChecked(False)
 
-        self.secondary_model_checkbox.toggled.connect(self._update_processing_estimate)
+        self.secondary_model_checkbox.toggled.connect(self._update_run_button_state)
 
         self.secondary_model_checkbox.setToolTip(
 
@@ -13033,6 +13034,16 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.state.set_species(species)
 
+        if hasattr(self, "ensemble_checkbox"):
+            supported = self.state.supports_ensemble()
+            if not supported:
+                self.ensemble_checkbox.setChecked(False)
+            self.ensemble_checkbox.setEnabled(supported)
+            self.ensemble_checkbox.setToolTip(
+                "Run multi-model ensemble for higher confidence predictions" if supported
+                else "Ensemble prediction is not supported for this species. Use a single model."
+            )
+
         self._refresh_atlas_volume_options()
 
         self._update_anchor_depth_range()
@@ -13588,6 +13599,12 @@ class DeepSliceMainWindow(QMainWindow):
 
 
 
+        errors.extend(self.state.prediction_input_errors(
+            ensemble=self.ensemble_checkbox.isChecked(),
+            use_secondary_model=self.secondary_model_checkbox.isChecked(),
+        ))
+
+
         if len(self.state.image_paths) == 0:
 
             errors.append("No images loaded")
@@ -13926,6 +13943,13 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _start_prediction_worker(self):
 
+        # A file or settings can change while the asynchronous quality gate is running.
+        errors, _ = self._validate_before_prediction()
+        if errors:
+            self._update_run_button_state()
+            self._actionable_warning(title="Cannot Run Alignment", message="\n".join(errors), icon=QMessageBox.Warning)
+            return
+
         self.state.section_numbers = self.enable_section_numbers_checkbox.isChecked()
 
         self.state.legacy_section_numbers = self.legacy_parsing_checkbox.isChecked()
@@ -14085,6 +14109,12 @@ class DeepSliceMainWindow(QMainWindow):
             raise RuntimeError("Prediction cancelled by user")
 
 
+
+        errors = self.state.prediction_input_errors(
+            ensemble=options["ensemble"], use_secondary_model=options["use_secondary_model"],
+        )
+        if errors:
+            raise ValueError("\n".join(errors))
 
         return self.state.run_prediction(
 
@@ -18364,7 +18394,7 @@ class DeepSliceMainWindow(QMainWindow):
             self._actionable_warning(
                 title="Export",
                 message="No predictions available to export.",
-                actions=[("Run Prediction", self._start_prediction_worker)],
+                actions=[("Run Prediction", self._run_alignment)],
             )
 
             return
@@ -18542,7 +18572,7 @@ class DeepSliceMainWindow(QMainWindow):
             self._actionable_warning(
                 title="Report",
                 message="No predictions available to generate report.",
-                actions=[("Run Prediction", self._start_prediction_worker)],
+                actions=[("Run Prediction", self._run_alignment)],
             )
 
             return
@@ -18676,7 +18706,7 @@ class DeepSliceMainWindow(QMainWindow):
             self._actionable_warning(
                 title="Report Preview",
                 message="No predictions available to preview report.",
-                actions=[("Run Prediction", self._start_prediction_worker)],
+                actions=[("Run Prediction", self._run_alignment)],
             )
 
             return
@@ -19329,7 +19359,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         if self.state.ensemble is not None:
 
-            self.ensemble_checkbox.setChecked(bool(self.state.ensemble))
+            self.ensemble_checkbox.setChecked(bool(self.state.ensemble) and self.state.supports_ensemble())
 
         self.secondary_model_checkbox.setChecked(bool(self.state.use_secondary_model))
 

@@ -1,4 +1,21 @@
+# DeepSlice Desktop GUI
 
+A desktop interface for guided brain-section atlas alignment, visual curation and QuickNII-compatible export, built on the collaborative DeepSlice engine.
+
+## First alignment (desktop)
+
+1. Install from a checkout of this repository in a clean Python 3.11 environment using `python -m pip install .`. The [upstream installation instructions](#installation) follow below.
+2. Launch `deepslice-gui` (or `python -m DeepSlice.gui.app`).
+3. Add two or more **coronal** section images. Each file must have a unique filename, even if stored in a different folder: results use filenames for curation and export. Use JPG, PNG or TIFF and check file order. Section numbering is optional; when enabled the numbers must be valid and unique.
+4. Choose **Mouse (Allen CCFv3)** or **Rat (Waxholm, beta)** and confirm the species matches your specimens. Rat ensemble mode is disabled; secondary-only weights are intended for comparison. Models may download on first use.
+5. Review the configuration, run alignment and wait for processing to complete. Inspect the curation plots, bad-section flags and atlas overlay; do not treat automatic alignment as ground truth.
+6. In Export, choose a new output directory/name, write QuickNII JSON (or legacy XML) and CSV, and open the result in QuickNII for review. Keep the original images available; the exported registration references their filenames.
+
+This GUI follows the five-stage workflow already in the app. It does not add another wizard. Downstream QuickNII and QUINT use is described in the original DeepSlice documentation below. Please retain the original citations and atlas acknowledgments.
+
+---
+
+## DeepSlice engine and upstream documentation
 
 [![DOI](https://zenodo.org/badge/274122364.svg)](https://zenodo.org/badge/latestdoi/274122364)
 ![PyPI - Version](https://img.shields.io/pypi/v/DeepSlice)
