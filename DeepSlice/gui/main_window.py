@@ -5204,11 +5204,11 @@ class DeepSliceMainWindow(QMainWindow):
 
         target = self._top_row_primary if wide else self._top_row_actions
 
-        if not wide:
+        # On their own row the buttons need the full width: a stretch beside them
 
-            target.addStretch(1)
+        # leaves only the widest button's width and stacks them in one column.
 
-        target.addWidget(self._top_actions_container)
+        target.addWidget(self._top_actions_container, 0 if wide else 1)
 
 
 
