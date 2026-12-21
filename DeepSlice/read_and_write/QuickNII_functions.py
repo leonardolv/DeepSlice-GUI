@@ -101,7 +101,13 @@ def read_QuickNII_XML(filename: str) -> pd.DataFrame:
     # only replace & that are not pre-escaped entities
     raw = re.sub(r"&(?!amp;|lt;|gt;|quot;|apos;)", "&amp;", raw)
     # parse from cleaned string
-    df = pd.read_xml(io.StringIO(raw), parser="etree")
+    try:
+        df = pd.read_xml(io.StringIO(raw), parser="etree")
+    except ValueError:
+        # A series with no <slice> children has no nodes for pandas to parse.
+        if "<slice" in raw:
+            raise
+        df = pd.DataFrame({"filename": []})
 
     if "anchoring" not in df.columns:
         if "filename" not in df.columns:
@@ -124,7 +130,9 @@ def read_QuickNII_XML(filename: str) -> pd.DataFrame:
         parsed_anchoring.append([key_values.get(column, np.nan) for column in vector_columns])
 
     out_df = pd.DataFrame({"Filenames": df["filename"]})
-    out_df[vector_columns] = parsed_anchoring
+    out_df[vector_columns] = np.array(parsed_anchoring, dtype=float).reshape(
+        len(df), 9
+    )
     for optional_column in ["nr", "height", "width"]:
         if optional_column in df.columns:
             out_df[optional_column] = df[optional_column]
@@ -196,6 +204,16 @@ def write_QUINT_JSON(
     write_json_atomic(filename + ".json", QUINT_json, allow_nan=False)
 
 
+def _anchoring_or_nan(anchoring) -> list:
+    """Nine floats, or nine NaN when the anchoring is null, missing or malformed."""
+    if isinstance(anchoring, (list, tuple)) and len(anchoring) == 9:
+        try:
+            return [float(a) for a in anchoring]
+        except (TypeError, ValueError):
+            pass
+    return 9 * [np.nan]
+
+
 def read_QUINT_JSON(filename: str) -> pd.DataFrame:
     """
     Converts a QUINT JSON to a pandas dataframe
@@ -209,9 +227,7 @@ def read_QUINT_JSON(filename: str) -> pd.DataFrame:
         data = json.load(f)
     sections = data["slices"]
     target_volume = data["target"]
-    alignments = [
-        row["anchoring"] if "anchoring" in row else 9 * [np.nan] for row in sections
-    ]
+    alignments = [_anchoring_or_nan(row.get("anchoring")) for row in sections]
     # Image size is optional in the file; NaN (not []) marks it as missing so
     # both writers omit it instead of emitting "height": [] or crashing.
     height = [row["height"] if "height" in row else np.nan for row in sections]
@@ -223,7 +239,9 @@ def read_QUINT_JSON(filename: str) -> pd.DataFrame:
     ]
     markers = [row["markers"] if "markers" in row else [] for row in sections]
     df = pd.DataFrame({"Filenames": filenames, "nr": section_numbers})
-    df[["ox", "oy", "oz", "ux", "uy", "uz", "vx", "vy", "vz"]] = alignments
+    df[["ox", "oy", "oz", "ux", "uy", "uz", "vx", "vy", "vz"]] = np.array(
+        alignments, dtype=float
+    ).reshape(len(sections), 9)
     df["markers"] = markers
     df["height"] = height
     df["width"] = width

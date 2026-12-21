@@ -17,6 +17,15 @@ here.
 ## In Progress
 
 ## Completed
+### 2026-12-21 UTC - QUINT JSON/QuickNII XML readers crashed on null or malformed anchoring and on empty files
+Status: **done** (Claude)
+
+**Root cause.** `read_QUINT_JSON` passed `anchoring` through verbatim, so `null`, a short/empty list or a non-list made the frame construction raise (`inhomogeneous shape` / `Columns must be same length as key`); a file with no slices, or a QuickNII XML `<series>` without `<slice>` children, also raised.
+
+**Fix.** `_anchoring_or_nan` turns anything but nine numbers into nine NaN (unaligned); both readers assign the vector columns through a fixed-shape float array so empty inputs yield an empty frame.
+
+**Validation.** New `tests/test_quint_json_malformed_anchoring.py` (5 tests red before); full suite 609 passed, 12 skipped (7 qtbot errors: libEGL missing in sandbox).
+
 ### 2026-12-20 UTC - QUINT JSON without height/width broke re-export
 Status: **done** (Claude)
 
