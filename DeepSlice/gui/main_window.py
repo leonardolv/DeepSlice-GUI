@@ -5000,7 +5000,7 @@ class DeepSliceMainWindow(QMainWindow):
         self.save_session_button.setAccessibleName("Save Current Session")
         self.save_session_button.setToolTip("Save the current state and alignments to file (Ctrl+S)")
         self.save_session_button.setCursor(Qt.PointingHandCursor)
-        self.save_session_button.clicked.connect(self._save_session)
+        self.save_session_button.clicked.connect(lambda _checked=False: self._save_session())
 
         self.load_session_button = QPushButton("Load Session / QuickNII")
         self.load_session_button.setObjectName("loadSessionBtn")
@@ -5009,7 +5009,7 @@ class DeepSliceMainWindow(QMainWindow):
         self.load_session_button.setCursor(Qt.PointingHandCursor)
         self.load_session_menu = QMenu(self.load_session_button)
         self.load_session_action = self.load_session_menu.addAction("Browse...")
-        self.load_session_action.triggered.connect(self._load_session_or_quint)
+        self.load_session_action.triggered.connect(lambda _checked=False: self._load_session_or_quint())
         self.load_session_menu.addSeparator()
         self.recent_sessions_actions = []
         for i in range(5):
@@ -5076,7 +5076,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.copy_error_action = self.error_menu.addAction("Copy Last Error")
 
-        self.copy_error_action.triggered.connect(self._copy_last_error_report)
+        self.copy_error_action.triggered.connect(lambda _checked=False: self._copy_last_error_report())
 
         self.copy_error_action.setEnabled(False)
 
@@ -7416,7 +7416,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.add_folder_button.setAccessibleName("Add Folder")
 
-        self.add_folder_button.clicked.connect(self._add_folder)
+        self.add_folder_button.clicked.connect(lambda _checked=False: self._add_folder())
 
         self.add_files_button = QPushButton("Add Files")
         self.add_files_button.setObjectName("addFilesBtn")
@@ -7425,7 +7425,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.add_files_button.setAccessibleName("Add Files")
 
-        self.add_files_button.clicked.connect(self._add_files)
+        self.add_files_button.clicked.connect(lambda _checked=False: self._add_files())
 
         self.clear_images_button = QPushButton("Clear All")
         self.clear_images_button.setObjectName("clearImagesBtn")
@@ -9349,7 +9349,9 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.save_training_split_button.setToolTip("Export dataset split manifest to JSON")
 
-        self.save_training_split_button.clicked.connect(self._save_training_split_manifest)
+        self.save_training_split_button.clicked.connect(
+            lambda _checked=False: self._save_training_split_manifest()
+        )
 
 
 
@@ -9363,7 +9365,9 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.save_training_metadata_button.setToolTip("Export training configuration metadata to JSON")
 
-        self.save_training_metadata_button.clicked.connect(self._save_training_metadata_manifest)
+        self.save_training_metadata_button.clicked.connect(
+            lambda _checked=False: self._save_training_metadata_manifest()
+        )
 
 
 
@@ -11213,7 +11217,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.browse_output_dir_button.setCursor(Qt.PointingHandCursor)
 
-        self.browse_output_dir_button.clicked.connect(self._browse_output_directory)
+        self.browse_output_dir_button.clicked.connect(lambda _checked=False: self._browse_output_directory())
 
         output_dir_row.addWidget(self.output_dir_edit)
 
@@ -11443,7 +11447,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.quicknii_browse_button.setCursor(Qt.PointingHandCursor)
 
-        self.quicknii_browse_button.clicked.connect(self._browse_quicknii_path)
+        self.quicknii_browse_button.clicked.connect(lambda _checked=False: self._browse_quicknii_path())
 
         quicknii_row.addWidget(self.quicknii_path_edit)
 
@@ -12589,6 +12593,8 @@ class DeepSliceMainWindow(QMainWindow):
 
 
     def _add_folder(self, folder: Optional[str] = None) -> Optional[List[str]]:
+        if isinstance(folder, bool):
+            folder = None
         if folder is None:
             if _is_headless():
                 return None
@@ -12601,6 +12607,8 @@ class DeepSliceMainWindow(QMainWindow):
         return image_paths
 
     def _add_files(self, files: Optional[Union[List[str], str]] = None) -> Optional[List[str]]:
+        if isinstance(files, bool):
+            files = None
         if files is None:
             if _is_headless():
                 return None
@@ -13496,6 +13504,8 @@ class DeepSliceMainWindow(QMainWindow):
             self._show_toast("Load images before exporting split manifest.", timeout_ms=3000, level="warning")
             return None
 
+        if isinstance(filename, bool):
+            filename = None
         if filename is None:
             if _is_headless():
                 return None
@@ -13534,6 +13544,8 @@ class DeepSliceMainWindow(QMainWindow):
             self._show_toast("Load images before exporting training metadata.", timeout_ms=3000, level="warning")
             return None
 
+        if isinstance(filename, bool):
+            filename = None
         if filename is None:
             if _is_headless():
                 return None
@@ -18097,6 +18109,8 @@ class DeepSliceMainWindow(QMainWindow):
 
 
     def _browse_output_directory(self, directory: Optional[str] = None) -> Optional[str]:
+        if isinstance(directory, bool):
+            directory = None
         if directory is None:
             if _is_headless():
                 return None
@@ -18107,6 +18121,8 @@ class DeepSliceMainWindow(QMainWindow):
         return None
 
     def _browse_quicknii_path(self, path: Optional[str] = None) -> Optional[str]:
+        if isinstance(path, bool):
+            path = None
         if path is None:
             if _is_headless():
                 return None
@@ -18990,6 +19006,8 @@ class DeepSliceMainWindow(QMainWindow):
 
 
     def _save_session(self, filename: Optional[str] = None) -> Optional[str]:
+        if isinstance(filename, bool):
+            filename = None
         if filename is None:
             if _is_headless():
                 return None
@@ -19041,6 +19059,8 @@ class DeepSliceMainWindow(QMainWindow):
         return filename
 
     def _load_session_or_quint(self, filename: Optional[str] = None) -> Optional[str]:
+        if isinstance(filename, bool):
+            filename = None
         if filename is None:
             if _is_headless():
                 return None

@@ -2423,3 +2423,127 @@ def test_main_window_imports_pyside6_before_matplotlib():
     assert proc.returncode == 0, proc.stderr
 
 
+def test_button_clicks_and_menu_actions_do_not_forward_checked_bool(tmp_path, monkeypatch):
+    """Verify QPushButton.clicked / QAction.triggered do not pass checked=False into optional-path slots."""
+    from PIL import Image
+    from PySide6.QtWidgets import QFileDialog
+
+    import DeepSlice.gui.main_window as main_window_mod
+
+    QApplication.instance() or QApplication([])
+    win = DeepSliceMainWindow()
+    try:
+        folder_dir = tmp_path / "folder_imgs"
+        folder_dir.mkdir()
+        folder_img = str(folder_dir / "slice_001.png")
+        Image.new("RGB", (32, 32), color=(90, 90, 90)).save(folder_img)
+
+        direct_img = str(tmp_path / "slice_002.png")
+        Image.new("RGB", (32, 32), color=(140, 140, 140)).save(direct_img)
+
+        export_dir = str(tmp_path / "exports")
+        os.makedirs(export_dir, exist_ok=True)
+        quicknii_exe = str(tmp_path / "QuickNII.exe")
+        with open(quicknii_exe, "w", encoding="utf-8") as handle:
+            handle.write("mock")
+
+        split_manifest = str(tmp_path / "clicked_split.json")
+        meta_manifest = str(tmp_path / "clicked_meta.json")
+        session_file = str(tmp_path / "clicked_session.deepslice-session.json")
+
+        # 1. Headless mode: clicking/triggering must not crash with bool path arguments
+        win.state.add_images([direct_img])
+        win.save_session_button.click()
+        win.load_session_action.trigger()
+        win.add_folder_button.click()
+        win.add_files_button.click()
+        win.save_training_split_button.click()
+        win.save_training_metadata_button.click()
+        win.browse_output_dir_button.click()
+        win.quicknii_browse_button.click()
+
+        # 2. Interactive mode (mocked QFileDialog): button clicks and actions must invoke file pickers
+        win.state.clear_images()
+        monkeypatch.setattr(main_window_mod, "_is_headless", lambda: False)
+
+        dir_calls = []
+        open_many_calls = []
+        open_one_calls = []
+        save_calls = []
+
+        def fake_get_existing_dir(_parent, title, *_args):
+            dir_calls.append(title)
+            if "Image Folder" in title:
+                return str(folder_dir)
+            return export_dir
+
+        def fake_get_open_names(_parent, title, *_args):
+            open_many_calls.append(title)
+            return ([direct_img], "Images")
+
+        def fake_get_open_name(_parent, title, *_args):
+            open_one_calls.append(title)
+            if "QuickNII Executable" in title:
+                return (quicknii_exe, "Executables")
+            return (session_file, "DeepSlice Session")
+
+        def fake_get_save_name(_parent, title, *_args):
+            save_calls.append(title)
+            if "Training Split" in title:
+                return (split_manifest, "JSON Files")
+            if "Training Metadata" in title:
+                return (meta_manifest, "JSON Files")
+            return (session_file, "DeepSlice Session")
+
+        monkeypatch.setattr(QFileDialog, "getExistingDirectory", staticmethod(fake_get_existing_dir))
+        monkeypatch.setattr(QFileDialog, "getOpenFileNames", staticmethod(fake_get_open_names))
+        monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(fake_get_open_name))
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(fake_get_save_name))
+
+        win.add_folder_button.click()
+        assert folder_img in win.state.image_paths
+
+        win.add_files_button.click()
+        assert direct_img in win.state.image_paths
+
+        win.browse_output_dir_button.click()
+        assert win.output_dir_edit.text() == export_dir
+
+        win.quicknii_browse_button.click()
+        assert win.quicknii_path_edit.text() == quicknii_exe
+
+        win.save_training_split_button.click()
+        assert os.path.exists(split_manifest)
+
+        win.save_training_metadata_button.click()
+        assert os.path.exists(meta_manifest)
+
+        win.save_session_button.click()
+        assert os.path.exists(session_file)
+
+        win.state.clear_images()
+        win.load_session_action.trigger()
+        assert len(win.state.image_paths) == 2
+
+        assert len(dir_calls) == 2
+        assert len(open_many_calls) == 1
+        assert len(open_one_calls) == 2
+        assert len(save_calls) == 3
+
+        # 3. Copy Last Error action must show confirmation toast (show_message=True, not checked=False)
+        toast_messages = []
+        monkeypatch.setattr(
+            win,
+            "_show_toast",
+            lambda text, **_kw: toast_messages.append(text),
+        )
+        win._last_error_report = "Sample error report"
+        win.copy_error_action.setEnabled(True)
+        win.copy_error_action.trigger()
+        assert QApplication.clipboard().text() == "Sample error report"
+        assert "Error report copied to clipboard" in toast_messages
+    finally:
+        win.close()
+        win.deleteLater()
+
+

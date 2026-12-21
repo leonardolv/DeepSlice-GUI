@@ -2,8 +2,32 @@
 
 ## In Progress
 
+## Blocked / Needs Review
+
+## Backlog
+
+- [BUG - Critical] Guard `FunctionWorker` finished/error/progress/log callbacks against closed/deleted `DeepSliceMainWindow` and cancel in-flight prediction/atlas workers in `closeEvent()` (`DeepSlice/gui/main_window.py`).
+- [POLISH - Low] Remove unused `json` import in `DeepSlice/training/training_utils.py` and unused test imports/variables flagged by `ruff check --select F401,F841`.
 
 ## Completed
+
+### Task: Fix QPushButton.clicked and QAction.triggered checked=False forwarding to file, folder, session, and error-copy slots
+- **Completed**: 2026-12-21
+- **Owner**: Antigravity
+- **Problem / Root Cause**:
+  - `QPushButton.clicked` and `QAction.triggered` emit a `checked: bool = False` argument. Nine connections in `DeepSlice/gui/main_window.py` (`save_session_button`, `load_session_action`, `copy_error_action`, `add_folder_button`, `add_files_button`, `save_training_split_button`, `save_training_metadata_button`, `browse_output_dir_button`, and `quicknii_browse_button`) wired directly to slots with an optional first parameter (`filename=None`, `folder=None`, `files=None`, `directory=None`, `path=None`, or `show_message=True`).
+  - Clicking `Save Session`, `Load Session / QuickNII -> Browse...`, `Save Split Manifest`, or `Save Training Metadata` passed `False` as the path and crashed with `AttributeError`/`TypeError`. Clicking `Add Folder`, `Add Files`, or the Export/QuickNII `Browse` buttons passed `False` and returned early without opening `QFileDialog`. Triggering `Copy Last Error` passed `show_message=False` and suppressed the confirmation toast.
+- **Solution & Code Changes**:
+  - `DeepSlice/gui/main_window.py`:
+    - Wrapped all nine `clicked`/`triggered` connections in `lambda _checked=False: ...` so Qt's checked state is discarded before calling the slot.
+    - Normalized `isinstance(arg, bool)` to `None` inside `_add_folder()`, `_add_files()`, `_save_training_split_manifest()`, `_save_training_metadata_manifest()`, `_browse_output_directory()`, `_browse_quicknii_path()`, `_save_session()`, and `_load_session_or_quint()`.
+  - `tests/test_ui_accessibility_and_startup.py`:
+    - Added `test_button_clicks_and_menu_actions_do_not_forward_checked_bool` verifying headless non-crashing clicks, interactive `QFileDialog` invocation on button clicks and menu triggers, and clipboard copy toast emission on `copy_error_action.trigger()`.
+- **Test Results & Verification Evidence** (`QT_QPA_PLATFORM=offscreen`):
+  - `python -m ruff check DeepSlice/gui/main_window.py tests/test_ui_accessibility_and_startup.py --select F821,F822,F823,E9,F63,F7,B023`: `All checks passed!` (0 errors).
+  - `python -m pytest tests/test_ui_accessibility_and_startup.py -q --tb=short`: `39 passed, 13 warnings in 14.96s` (0 errors).
+  - `python -m pytest tests/ -q --tb=short`: `623 passed, 9 skipped, 15 warnings in 23.70s` (0 failures, 0 errors).
+- **Status**: Completed
 
 ### Task: Fix PySide6/matplotlib Qt backend import order startup crash in DeepSliceMainWindow
 - **Completed**: 2026-12-08
