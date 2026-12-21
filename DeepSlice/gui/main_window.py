@@ -1956,21 +1956,13 @@ class DeepSliceMainWindow(QMainWindow):
         return False
 
     def select_species(self, species: str) -> bool:
-        """Programmatically select the workflow species ('mouse' or 'rat')."""
+        """Select the workflow species, returning False if the change is blocked."""
         target_sp = str(species).strip().lower()
-        if target_sp == "mouse":
-            if hasattr(self, "mouse_radio"):
-                self.mouse_radio.setChecked(True)
-            if hasattr(self, "state"):
-                self.state.species = "mouse"
-            return True
-        elif target_sp == "rat":
-            if hasattr(self, "rat_radio"):
-                self.rat_radio.setChecked(True)
-            if hasattr(self, "state"):
-                self.state.species = "rat"
-            return True
-        return False
+        if target_sp not in {"mouse", "rat"}:
+            return False
+        radio = self.mouse_radio if target_sp == "mouse" else self.rat_radio
+        radio.setChecked(True)
+        return self.state.species == target_sp
 
     # Ingestion Page property aliases
     @property
@@ -6080,7 +6072,11 @@ class DeepSliceMainWindow(QMainWindow):
             self.console_toggle.setChecked(always_console)
 
         # Keep current session stable: only apply species change immediately when no predictions exist.
-        if self.state.predictions is None and selected_species in {"mouse", "rat"}:
+        if (
+            self.state.predictions is None
+            and not self.state.has_partial_prediction_candidate()
+            and selected_species in {"mouse", "rat"}
+        ):
             self.state.set_species(selected_species)
             if hasattr(self, "mouse_radio"):
                 self.mouse_radio.setChecked(selected_species == "mouse")
@@ -8595,9 +8591,9 @@ class DeepSliceMainWindow(QMainWindow):
         self.mouse_radio.setChecked(self.state.species == "mouse")
         self.rat_radio.setChecked(self.state.species == "rat")
 
-        self.mouse_radio.toggled.connect(self._on_species_changed)
+        self.mouse_radio.toggled.connect(lambda checked: self._on_species_changed() if checked else None)
 
-        self.rat_radio.toggled.connect(self._on_species_changed)
+        self.rat_radio.toggled.connect(lambda checked: self._on_species_changed() if checked else None)
 
 
 
@@ -13034,6 +13030,29 @@ class DeepSliceMainWindow(QMainWindow):
     def _on_species_changed(self):
 
         species = "mouse" if self.mouse_radio.isChecked() else "rat"
+
+        if species != self.state.species and (
+            self.has_predictions or self.state.has_partial_prediction_candidate()
+        ):
+            # Existing anchoring vectors belong to the atlas used to generate
+            # them. Keep the current species and all curation work intact.
+            mouse_blocked = self.mouse_radio.blockSignals(True)
+            rat_blocked = self.rat_radio.blockSignals(True)
+            try:
+                self.mouse_radio.setChecked(self.state.species == "mouse")
+                self.rat_radio.setChecked(self.state.species == "rat")
+            finally:
+                self.mouse_radio.blockSignals(mouse_blocked)
+                self.rat_radio.blockSignals(rat_blocked)
+            self._actionable_warning(
+                title="Alignment belongs to a different atlas",
+                message=(
+                    "The current alignment belongs to the selected species. "
+                    "Save your session or export the current alignment, then "
+                    "start a New Session to align sections against another atlas."
+                ),
+            )
+            return
 
         self.state.set_species(species)
 

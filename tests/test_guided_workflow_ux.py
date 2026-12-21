@@ -144,3 +144,42 @@ def test_export_recovery_action_dispatches_full_preflight(win, monkeypatch):
     win.state.predictions = None
     win._export_predictions()
     assert callbacks == ["preflight"]
+
+
+def test_species_switch_preserves_existing_atlas_alignment(win, monkeypatch):
+    import pandas as pd
+    assert win.select_species("mouse")
+    prediction = pd.DataFrame([{"Filenames": "brain_s001.png", "ox": 20.0}])
+    win.state.predictions = prediction.copy(deep=True)
+    win.state.is_dirty = True
+    win._curation_modified = True
+    win._baseline_predictions = prediction.copy(deep=True)
+    messages = []
+    monkeypatch.setattr(win, "_actionable_warning", lambda **kw: messages.append(kw))
+
+    # User-facing radio click and programmatic helper must both preserve the
+    # original geometry, atlas identity, and unsaved curation.
+    win.rat_radio.click()
+    assert win.mouse_radio.isChecked()
+    assert not win.rat_radio.isChecked()
+    assert win.state.species == "mouse"
+    assert not win.select_species("rat")
+    assert win.state.species == "mouse"
+    pd.testing.assert_frame_equal(win.state.predictions, prediction)
+    pd.testing.assert_frame_equal(win._baseline_predictions, prediction)
+    assert win.state.is_dirty and win._curation_modified
+    assert all("New Session" in message["message"] for message in messages)
+    assert len(messages) == 2
+
+
+def test_species_switch_preserves_partial_alignment_candidate(win, monkeypatch):
+    import pandas as pd
+    assert win.select_species("mouse")
+    candidate = pd.DataFrame([{"Filenames": "brain_s001.png", "ox": 20.0}])
+    win.state._partial_prediction_candidate = candidate.copy(deep=True)
+    monkeypatch.setattr(win, "_actionable_warning", lambda **kw: None)
+
+    assert not win.select_species("rat")
+    assert win.mouse_radio.isChecked()
+    assert win.state.species == "mouse"
+    pd.testing.assert_frame_equal(win.state._partial_prediction_candidate, candidate)
