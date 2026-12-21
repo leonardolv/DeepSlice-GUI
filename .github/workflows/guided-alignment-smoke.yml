@@ -12,6 +12,7 @@ on:
       - 'tests/test_ui_accessibility_and_startup.py'
       - '.github/workflows/guided-alignment-smoke.yml'
       - 'setup.py'
+      - 'scripts/smoke_windows_desktop.py'
   workflow_dispatch:
 
 permissions:
@@ -38,3 +39,32 @@ jobs:
       - run: python -m pip install -e .[dev]
       - name: Guided workflow, UI, quality gate and QuickNII roundtrip
         run: python -m pytest -q tests/test_guided_workflow_ux.py tests/test_quality_gate_wiring.py tests/test_quicknii_roundtrip.py tests/test_ui_accessibility_and_startup.py
+
+  windows-desktop:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      QT_QPA_PLATFORM: offscreen
+      CUDA_VISIBLE_DEVICES: '-1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install checkout into fresh environment
+        shell: pwsh
+        run: |
+          python -m venv "$env:RUNNER_TEMP\deepslice-smoke"
+          $python = "$env:RUNNER_TEMP\deepslice-smoke\Scripts\python.exe"
+          & $python -m pip install .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $python -m pip check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Launch installed desktop and export synthetic QuickNII alignment
+        shell: pwsh
+        run: |
+          $python = "$env:RUNNER_TEMP\deepslice-smoke\Scripts\python.exe"
+          $script = "$env:GITHUB_WORKSPACE\scripts\smoke_windows_desktop.py"
+          Set-Location "$env:RUNNER_TEMP"
+          & $python $script
+          exit $LASTEXITCODE

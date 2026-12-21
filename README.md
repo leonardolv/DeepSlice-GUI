@@ -11,6 +11,27 @@ A desktop interface for guided brain-section atlas alignment, visual curation an
 5. Review the configuration, run alignment and wait for processing to complete. Inspect the curation plots, bad-section flags and atlas overlay; do not treat automatic alignment as ground truth.
 6. In Export, choose a new output directory/name, write QuickNII JSON (or legacy XML) and CSV, and open the result in QuickNII for review. Keep the original images available; the exported registration references their filenames.
 
+### Windows clean install (CPU)
+
+Run from the repository checkout using 64-bit Python 3.11 in PowerShell:
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install .
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\deepslice-gui.exe
+```
+
+The Windows desktop smoke workflow installs a fresh, non-editable package and
+launches the GUI offscreen from outside the checkout. It writes and reads
+synthetic QuickNII JSON/XML and CSV files from the actual Export button.
+It does **not** download model weights, perform inference, assess alignment
+accuracy, or open standalone QuickNII. For real inference, choose an authorized
+mouse coronal image set, disable ensemble for a first CPU run, allow the
+official EBRAINS weights configured in this project to download, and check the
+resulting overlay and QuickNII export against the original images. Rat inference
+is beta and remains a separate validation.
+
 This GUI follows the five-stage workflow already in the app. It does not add another wizard. Downstream QuickNII and QUINT use is described in the original DeepSlice documentation below. Please retain the original citations and atlas acknowledgments.
 
 ---
