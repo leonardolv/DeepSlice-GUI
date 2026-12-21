@@ -6,10 +6,29 @@
 
 ## Backlog
 
-- [BUG - Critical] Guard `FunctionWorker` finished/error/progress/log callbacks against closed/deleted `DeepSliceMainWindow` and cancel in-flight prediction/atlas workers in `closeEvent()` (`DeepSlice/gui/main_window.py`).
 - [POLISH - Low] Remove unused `json` import in `DeepSlice/training/training_utils.py` and unused test imports/variables flagged by `ruff check --select F401,F841`.
 
 ## Completed
+
+### Task GUI-20261221-DS1: Unsaved work was dropped by Load Session, Recent files and exit; loaded QuickNII files could not be reviewed; top bar filled 40 percent of the window
+- **Completed**: 2026-12-21 20:00 UTC
+- **Owner**: Claude (branch `claude/bold-cray-5tptc0`, base `1173375`, PR open, not merged)
+- **Affected user**: someone curating an alignment who opens another file, starts a new session or closes the window; and someone who loads a QuickNII file to re-curate it.
+- **Problem / Root Cause**:
+  - `Load Session / QuickNII > Browse...`, Ctrl+O and the Recent entries replaced the open session without checking `is_dirty`. New Session and exit asked, but offered no way to save.
+  - Anchors are stored in the session file, but editing them did not mark the session as unsaved. The unsaved marker in the title was not refreshed after curation.
+  - New Session or Load during a running alignment swapped `self.state` under the worker, whose result was then finalized against the wrong session. Closing during a run neither asked nor cancelled it (closes the Backlog item about worker callbacks on a closed window).
+  - `_max_unlocked_step` returned 0 without images, so a QuickNII file loaded on its own kept Review & fix and Export locked, although the tutorial describes this workflow.
+  - Below about 1900 px window width, a stretch beside the wrapping top-bar buttons left them one button width, so they stacked in one column: 379 px high at 1024 to 1600 px wide.
+- **Solution & Code Changes** (`DeepSlice/gui/main_window.py`):
+  - One question, Save Session / Don't Save / Cancel, before New, Browse, Ctrl+O, Recent and exit. A cancelled or failed save keeps the work open. An empty workspace is not asked about.
+  - "Session Is Busy" refuses New and Load while an alignment, quality scan or QuickNII load runs. Exit asks Stop and Exit / Keep Running, then sets the cancel event and silences worker signals.
+  - Anchor edits count as unsaved; the title is refreshed after curation; a loaded alignment unlocks steps 4 and 5.
+  - The wrapped top-bar buttons use the full row (125 px high at 1024, 82 px at 1366 and 1600).
+  - `docs/DeepSlice-Tutorial.html` lesson 9 and `docs/gui_help.html` describe the new questions and recovery.
+- **Verification** (`QT_QPA_PLATFORM=offscreen`): new `tests/test_unsaved_session_guard.py` (14 tests, 11 fail on the base) and one new test in `tests/test_top_bar_min_width.py` (fails on the base). Full suite 638 passed, 9 skipped (base 623 passed, 9 skipped). Screenshots checked at 1024x700 and 1600x950.
+- **Not verified**: a real model run (weights and atlas are network downloads), Windows. No scientific output changed.
+- **Status**: Completed
 
 ### Task: Fix QPushButton.clicked and QAction.triggered checked=False forwarding to file, folder, session, and error-copy slots
 - **Completed**: 2026-12-21
