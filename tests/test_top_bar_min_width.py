@@ -62,3 +62,20 @@ def test_wrapped_actions_use_the_full_row(window, app):
     assert window._top_bar_wide is False
     assert len(rows) <= 3, f"{len(visible)} buttons use {len(rows)} rows"
     assert bar.height() < window.height() / 4
+
+
+def test_saved_layout_cannot_hide_the_workspace(window, app):
+    """A collapsed workspace used to be saved and restored as a blank page on every start."""
+    window._settings.setValue("body_split_sizes", [998, 0])
+    try:
+        window._restore_window_preferences()
+        window.resize(1024, 700)
+        window.show()
+        for _ in range(5):
+            app.processEvents()
+        assert window.body_split.sizes()[1] > 300
+        window.body_split.moveSplitter(window.body_split.width(), 1)  # dragged to the edge
+        app.processEvents()
+        assert window.body_split.sizes()[1] > 300
+    finally:
+        window._settings.remove("body_split_sizes")

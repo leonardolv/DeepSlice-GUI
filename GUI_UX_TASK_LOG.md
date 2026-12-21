@@ -28,6 +28,7 @@
   - `docs/DeepSlice-Tutorial.html` lesson 9 and `docs/gui_help.html` describe the new questions and recovery.
 - **Verification** (`QT_QPA_PLATFORM=offscreen`): new `tests/test_unsaved_session_guard.py` (14 tests, 11 fail on the base) and one new test in `tests/test_top_bar_min_width.py` (fails on the base). Full suite 638 passed, 9 skipped (base 623 passed, 9 skipped). Screenshots checked at 1024x700 and 1600x950.
 - **Not verified**: a real model run (weights and atlas are network downloads), Windows. No scientific output changed.
+- **Also fixed while checking the screenshots**: the divider next to the step list could collapse the workspace to zero width; that was saved and restored, so every page looked blank after a restart. The workspace pane is no longer collapsible (`test_saved_layout_cannot_hide_the_workspace`, fails without the change).
 - **Status**: Completed
 
 ### Task: Fix QPushButton.clicked and QAction.triggered checked=False forwarding to file, folder, session, and error-copy slots

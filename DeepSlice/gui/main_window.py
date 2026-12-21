@@ -4032,6 +4032,10 @@ class DeepSliceMainWindow(QMainWindow):
 
         body_split.addWidget(main_column)
 
+        # Dragging the divider must not hide the workspace: a blank page would be saved and restored.
+
+        body_split.setCollapsible(1, False)
+
         body_split.setStretchFactor(0, 0)
 
         body_split.setStretchFactor(1, 1)
