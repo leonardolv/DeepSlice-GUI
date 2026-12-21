@@ -8590,7 +8590,10 @@ class DeepSliceMainWindow(QMainWindow):
         self.rat_radio.setAccessibleName("Rat Waxholm Atlas")
         self.rat_radio.setToolTip("Select Rat (Waxholm Rat Atlas) for prediction")
 
-        self.mouse_radio.setChecked(True)
+        # Startup preferences already selected the model in state; show the
+        # corresponding atlas rather than always drawing the mouse radio.
+        self.mouse_radio.setChecked(self.state.species == "mouse")
+        self.rat_radio.setChecked(self.state.species == "rat")
 
         self.mouse_radio.toggled.connect(self._on_species_changed)
 
