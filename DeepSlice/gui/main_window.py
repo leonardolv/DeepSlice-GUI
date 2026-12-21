@@ -4032,6 +4032,10 @@ class DeepSliceMainWindow(QMainWindow):
 
         body_split.addWidget(main_column)
 
+        # Dragging the divider must not hide the workspace: a blank page would be saved and restored.
+
+        body_split.setCollapsible(1, False)
+
         body_split.setStretchFactor(0, 0)
 
         body_split.setStretchFactor(1, 1)
@@ -5204,11 +5208,11 @@ class DeepSliceMainWindow(QMainWindow):
 
         target = self._top_row_primary if wide else self._top_row_actions
 
-        if not wide:
+        # On their own row the buttons need the full width: a stretch beside them
 
-            target.addStretch(1)
+        # leaves only the widest button's width and stacks them in one column.
 
-        target.addWidget(self._top_actions_container)
+        target.addWidget(self._top_actions_container, 0 if wide else 1)
 
 
 
@@ -5274,7 +5278,7 @@ class DeepSliceMainWindow(QMainWindow):
 
                 # Lambda with default arg to capture the current path
 
-                action.triggered.connect(lambda checked=False, path=path: self._load_session_file(path))
+                action.triggered.connect(lambda checked=False, path=path: self._open_session_file(path))
 
             else:
 
@@ -6685,18 +6689,58 @@ class DeepSliceMainWindow(QMainWindow):
 
         
 
+    # Background tasks whose result is written into the open session.
+    _SESSION_TASKS = ("_run_prediction_task", "screen_input_quality", "_load_quint_task")
+
+    def _session_task_running(self) -> bool:
+        return any(worker.task_name in self._SESSION_TASKS for worker in self.active_workers.values())
+
+    def _can_replace_session(self) -> bool:
+        """Refuse to swap the session under a task that will still write to it."""
+        if not self._session_task_running():
+            return True
+        self._actionable_warning(
+            title="Session Is Busy",
+            message=(
+                "An alignment or file load is still running for this session.\n\n"
+                "Wait for it to finish, or press Cancel Alignment on the Run alignment page, then try again."
+            ),
+        )
+        return False
+
+    def _resolve_unsaved_changes(self, message: str) -> bool:
+        """Offer to save before work is lost. Return True when it is safe to go on."""
+        if not getattr(self.state, "is_dirty", False) or _is_headless():
+            return True
+        if not self.state.image_paths and self.state.predictions is None:
+            return True  # an empty workspace, for example after Clear All
+        box = self._create_confirm_dialog(
+            title="Unsaved Changes",
+            message=message,
+            confirm_text="Save Session",
+            cancel_text="Cancel",
+        )
+        discard_btn = box.addButton("Don't Save", QMessageBox.DestructiveRole)
+        discard_btn.setObjectName("confirmActionDiscardBtn")
+        discard_btn.setAccessibleName("Continue without saving")
+        discard_btn.setToolTip("Discard the unsaved changes and continue")
+        discard_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        box.setEscapeButton(box.cancel_btn)
+        box.exec()
+        if box.clickedButton() is box.confirm_btn:
+            # A cancelled file dialog or a failed write leaves the work unsaved.
+            return self._save_session() is not None
+        return box.clickedButton() is discard_btn
+
     def _reset_session(self):
 
-        if getattr(self.state, "is_dirty", False):
+        if not self._can_replace_session():
+            return
 
-            if not self._confirm_action(
-                title="Unsaved Changes",
-                message="You have unsaved changes. Start a new session anyway?",
-                confirm_text="Start New Session",
-                cancel_text="Cancel",
-                is_destructive=True,
-            ):
-                return
+        if not self._resolve_unsaved_changes(
+            "This session has unsaved changes. Save them before starting a new session?"
+        ):
+            return
 
         self.state = DeepSliceAppState()
 
@@ -6753,31 +6797,35 @@ class DeepSliceMainWindow(QMainWindow):
             if dismiss_timer is not None and dismiss_timer.isActive():
                 dismiss_timer.stop()
 
+    def _stop_background_tasks(self) -> None:
+        """Ask a running alignment to stop and drop results nobody can see any more."""
+        self._prediction_cancel_event.set()
+        for worker in list(self.active_workers.values()):
+            worker.signals.blockSignals(True)
+
     def closeEvent(self, event):
 
-        if getattr(self.state, "is_dirty", False):
+        if self._session_task_running() and not self._confirm_action(
+            title="Alignment Still Running",
+            message="An alignment or file load is still running. Its result will be lost if you exit now.",
+            confirm_text="Stop and Exit",
+            cancel_text="Keep Running",
+            icon=QMessageBox.Warning,
+            is_destructive=True,
+        ):
+            event.ignore()
+            return
 
-            if self._confirm_action(
-                title="Unsaved Changes",
-                message="You have unsaved changes. Are you sure you want to exit?",
-                confirm_text="Exit Without Saving",
-                cancel_text="Cancel",
-                is_destructive=True,
-            ):
-                self._stop_window_timers()
-                self._persist_window_preferences()
-                event.accept()
-            else:
-                event.ignore()
+        if not self._resolve_unsaved_changes(
+            "This session has unsaved changes. Save them before you exit?"
+        ):
+            event.ignore()
+            return
 
-        else:
-
-            self._stop_window_timers()
-            self._persist_window_preferences()
-
-            event.accept()
-
-            
+        self._stop_background_tasks()
+        self._stop_window_timers()
+        self._persist_window_preferences()
+        event.accept()
 
     def _record_error(self, context: str, error_text: str):
 
@@ -12459,15 +12507,12 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _max_unlocked_step(self) -> int:
 
-        if len(self.state.image_paths) == 0:
+        # A loaded QuickNII file has an alignment but usually no images.
+        if self.state.predictions is not None:
 
-            return 0
+            return 4
 
-        if self.state.predictions is None:
-
-            return 2
-
-        return 4
+        return 0 if len(self.state.image_paths) == 0 else 2
 
 
 
@@ -15366,6 +15411,12 @@ class DeepSliceMainWindow(QMainWindow):
 
 
 
+    def _mark_anchors_changed(self):
+        """Anchors are stored in the session file, so changing them is unsaved work."""
+        self.state.is_dirty = True
+        self._refresh_anchor_list()
+        self._update_session_status()
+
     def _set_anchor_for_current_slice(self):
 
         if not self._is_curation_step_active():
@@ -15386,7 +15437,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         self._anchor_depth_targets[source_index] = float(self.anchor_depth_spin.value())
 
-        self._refresh_anchor_list()
+        self._mark_anchors_changed()
 
         self._show_toast(f"Anchor set for slice {source_index + 1}", timeout_ms=2200)
 
@@ -15408,7 +15459,7 @@ class DeepSliceMainWindow(QMainWindow):
 
             self._anchor_depth_targets.pop(source_index, None)
 
-            self._refresh_anchor_list()
+            self._mark_anchors_changed()
 
             self._show_toast(f"Anchor removed for slice {source_index + 1}", timeout_ms=2200)
 
@@ -15422,7 +15473,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         self._anchor_depth_targets = {}
 
-        self._refresh_anchor_list()
+        self._mark_anchors_changed()
 
         self._show_toast("Anchor set cleared", timeout_ms=2200)
 
@@ -17264,6 +17315,8 @@ class DeepSliceMainWindow(QMainWindow):
 
         self._refresh_step_states()
 
+        self._update_session_status()
+
 
 
     def _set_all_flags(self, check_state: Qt.CheckState):
@@ -19061,6 +19114,8 @@ class DeepSliceMainWindow(QMainWindow):
     def _load_session_or_quint(self, filename: Optional[str] = None) -> Optional[str]:
         if isinstance(filename, bool):
             filename = None
+        if not self._can_replace_session():
+            return None
         if filename is None:
             if _is_headless():
                 return None
@@ -19074,10 +19129,21 @@ class DeepSliceMainWindow(QMainWindow):
                 return None
             filename = selected
 
+        return filename if self._open_session_file(filename) else None
+
+
+
+    def _open_session_file(self, filename: str) -> bool:
+        """Load a file the user picked, after protecting the open session."""
+        if not self._can_replace_session():
+            return False
+        if not self._resolve_unsaved_changes(
+            "This session has unsaved changes. Save them before loading "
+            f"{os.path.basename(filename)}?"
+        ):
+            return False
         self._load_session_file(filename)
-        return filename
-
-
+        return True
 
     def _load_session_file(self, filename: str):
 

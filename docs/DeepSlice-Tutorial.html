@@ -728,6 +728,7 @@ python -m pip install -e ".[all]"</pre>
   <div class="step-body">
     <h4>Load previous sessions</h4>
     <p>Click <em>Load Session / QuickNII</em> (<span class="sc">Ctrl+O</span>) &gt; <em>Browse...</em> and pick a <code>.deepslice-session.json</code> to continue where you left off. The same menu lists up to five <em>Recent</em> sessions.</p>
+    <p>If the open session has unsaved changes you are asked first: <em>Save Session</em> saves it and then loads the other file, <em>Don't Save</em> discards the changes, and <em>Cancel</em> keeps everything as it is. Cancelling the save dialog also keeps your work open.</p>
   </div>
 </div>
 
@@ -735,7 +736,8 @@ python -m pip install -e ".[all]"</pre>
   <div class="step-num">3</div>
   <div class="step-body">
     <h4>Load QuickNII JSON/XML for re-curation</h4>
-    <p>Pick an existing QuickNII <code>.json</code> or <code>.xml</code> with the same dialog. Species and markers are preserved when available.</p>
+    <p>Pick an existing QuickNII <code>.json</code> or <code>.xml</code> with the same dialog. Species and markers are preserved when available. The images are not needed: <em>Review &amp; fix</em> and <em>Export</em> open straight away, and the histology preview shows <em>Image preview unavailable</em>.</p>
+    <p><strong>Example:</strong> load <code>DeepSliceResults.json</code>, press <span class="sc">Ctrl+4</span>, set anchors on the first and last section, click <em>Distribute Between Anchors</em>, then press <span class="sc">Ctrl+S</span>. The dot in the <em>Session:</em> label disappears once the session is saved.</p>
   </div>
 </div>
 
@@ -743,7 +745,8 @@ python -m pip install -e ".[all]"</pre>
   <div class="step-num">4</div>
   <div class="step-body">
     <h4>Start fresh</h4>
-    <p><em>New Session</em> (<span class="sc">Ctrl+N</span>) resets the workspace; if you have unsaved changes you are asked first. Closing the window asks the same question.</p>
+    <p><em>New Session</em> (<span class="sc">Ctrl+N</span>) resets the workspace. With unsaved changes, <em>New Session</em> and closing the window ask the same <em>Save Session</em> / <em>Don't Save</em> / <em>Cancel</em> question.</p>
+    <p><strong>Session Is Busy?</strong> While an alignment or file load is running, another session cannot be opened. Wait, or click <em>Cancel Alignment</em> on the <em>Run alignment</em> page and try again. Closing the window during a run asks before it stops the run (<em>Stop and Exit</em> / <em>Keep Running</em>).</p>
   </div>
 </div>
 
