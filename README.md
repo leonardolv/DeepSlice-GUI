@@ -11,6 +11,33 @@ A desktop interface for guided brain-section atlas alignment, visual curation an
 5. Review the configuration, run alignment and wait for processing to complete. Inspect the curation plots, bad-section flags and atlas overlay; do not treat automatic alignment as ground truth.
 6. In Export, choose a new output directory/name, write QuickNII JSON (or legacy XML) and CSV, and open the result in QuickNII for review. Keep the original images available; the exported registration references their filenames.
 
+### Try a synthetic practice session (no model download)
+
+After installation, run this from the checkout in PowerShell. Choose a new
+folder; the script refuses to overwrite an existing destination.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\create_synthetic_demo.py --output-dir .\synthetic-demo
+.\.venv\Scripts\deepslice-gui.exe
+```
+
+1. Click **Load Session** and select
+   `synthetic-demo/synthetic-practice.deepslice-session.json`.
+2. Inspect the three geometric inputs in Add Images and the preloaded
+   alignment in the workspace. Skip Run Alignment; no inference is needed.
+3. Go to Export. Choose a new directory and basename, then click
+   **Export Predictions**. JSON is the recommended QuickNII format; CSV is
+   always written alongside it. Legacy XML can also be exported.
+4. The generated inputs are illustrations, not histology, and their geometry
+   is arbitrary. They demonstrate interface and serialization, not accuracy
+   or real alignment. Do not use the generated results for scientific work.
+   Keep the generated folder in place because the session stores absolute
+   image paths; regenerate it if you move it.
+
+The Windows smoke runs this exact generated session through the installed
+GUI and retains synthetic offscreen screenshots as short-lived CI artifacts.
+No patient images, external model downloads or atlas accuracy claims are involved.
+
 ### Windows clean install (CPU)
 
 Run from the repository checkout using 64-bit Python 3.11 in PowerShell:

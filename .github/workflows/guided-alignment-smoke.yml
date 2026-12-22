@@ -13,6 +13,7 @@ on:
       - '.github/workflows/guided-alignment-smoke.yml'
       - 'setup.py'
       - 'scripts/smoke_windows_desktop.py'
+      - 'scripts/create_synthetic_demo.py'
   workflow_dispatch:
 
 permissions:
@@ -61,6 +62,8 @@ jobs:
           & $python -m pip check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Launch installed desktop and export synthetic QuickNII alignment
+        env:
+          DEEPSLICE_SMOKE_SCREENSHOTS: ${{ runner.temp }}/deepslice-screenshots
         shell: pwsh
         run: |
           $python = "$env:RUNNER_TEMP\deepslice-smoke\Scripts\python.exe"
@@ -68,3 +71,10 @@ jobs:
           Set-Location "$env:RUNNER_TEMP"
           & $python $script
           exit $LASTEXITCODE
+      - name: Save synthetic offscreen GUI screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-desktop-offscreen-screenshots
+          path: ${{ runner.temp }}/deepslice-screenshots/*.png
+          if-no-files-found: error
+          retention-days: 7
