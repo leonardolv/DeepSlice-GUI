@@ -3619,7 +3619,8 @@ class DeepSliceMainWindow(QMainWindow):
 
     def is_sidebar_collapsed(self) -> bool:
         """Return True if the step list sidebar is collapsed."""
-        return self.sidebar_container.width() <= 50
+        # Splitter geometry can be narrow while the navigation is expanded.
+        return self.step_list.isHidden()
 
     def set_sidebar_collapsed(self, collapsed: bool) -> None:
         """Collapse or expand the step list sidebar."""
@@ -4920,7 +4921,7 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _toggle_sidebar(self):
 
-        is_visible = self.step_list.isVisible()
+        is_visible = not self.step_list.isHidden()
 
         self.step_list.setVisible(not is_visible)
 
