@@ -2028,6 +2028,9 @@ def test_top_bar_sidebar_guide_banner_and_status_bar_accessibility_and_ergonomic
         assert "Session:" in win.session_status_text()
         assert "Runs on:" in win.hardware_mode_text()
 
+        # On compact desktop sizes main now auto-collapses the sidebar.
+        # Establish the starting state explicitly before testing the setters.
+        win.set_sidebar_collapsed(False)
         assert win.is_sidebar_collapsed() is False
         win.set_sidebar_collapsed(True)
         assert win.is_sidebar_collapsed() is True
