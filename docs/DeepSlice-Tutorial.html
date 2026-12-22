@@ -416,7 +416,7 @@ python -m pip install -e ".[all]"</pre>
   <div class="step-num">4</div>
   <div class="step-body">
     <h4>Review the index table</h4>
-    <p>The table has three columns: <em>Filename</em>, <em>Detected Index</em>, <em>Status</em>. <em>OK</em> is good. A red <em>Duplicate</em> row means two files share one section number; a <em>Parse Error</em> means no number could be read. The banner above the table summarises the count, valid indices and warnings, and the orange text lists duplicates, missing indices and unsupported files.</p>
+    <p>The table sits under the file counts, sorted by section number. It has three columns: <em>Filename</em>, <em>Detected Index</em>, <em>Status</em>; click a column title to sort by it. <em>OK</em> is good. A red <em>Duplicate</em> row means two files share one section number; a <em>Parse Error</em> means no number could be read. The banner above the table summarises the count, valid indices and warnings, and the orange text lists duplicates, missing indices (as ranges, for example "2-5, 7") and unsupported files. If many rows are wrong, change the options in the <strong>Filename and orientation</strong> box below the table; the numbers update at once.</p>
     <div class="warn"><strong>Example problem:</strong> <code>ratA_s010.tif</code> and <code>ratA_s010_copy.tif</code> both map to index 10, so both rows turn red and <em>Run Alignment</em> reports "Duplicate section numbers are not allowed". Remove or rename one file (right-click a thumbnail &gt; <em>Remove this image</em>).</div>
   </div>
 </div>
@@ -425,7 +425,7 @@ python -m pip install -e ".[all]"</pre>
   <div class="step-num">5</div>
   <div class="step-body">
     <h4>Thumbnail QA</h4>
-    <p>Use <em>Sort:</em> (Filename, Detected Index, Modified Date) and <em>Filter by filename...</em> to inspect large sets. Click a thumbnail to preview it, double-click for a fullscreen preview, or right-click for <em>Preview Fullscreen</em>, <em>Copy Image Path</em> and <em>Remove this image</em>. Look for sections that are flipped, wrongly rotated or blank before inference.</p>
+    <p>Use <em>Sort:</em> (Filename, Detected Index, Modified Date) and <em>Filter by filename...</em> to inspect large sets. The first image is previewed as soon as the files are loaded; click another thumbnail to preview it, double-click for a fullscreen preview, or right-click for <em>Preview Fullscreen</em>, <em>Copy Image Path</em> and <em>Remove this image</em>. Look for sections that are flipped, wrongly rotated or blank before inference.</p>
   </div>
 </div>
 
@@ -728,6 +728,7 @@ python -m pip install -e ".[all]"</pre>
   <div class="step-body">
     <h4>Load previous sessions</h4>
     <p>Click <em>Load Session / QuickNII</em> (<span class="sc">Ctrl+O</span>) &gt; <em>Browse...</em> and pick a <code>.deepslice-session.json</code> to continue where you left off. The same menu lists up to five <em>Recent</em> sessions.</p>
+    <p>If the open session has unsaved changes you are asked first: <em>Save Session</em> saves it and then loads the other file, <em>Don't Save</em> discards the changes, and <em>Cancel</em> keeps everything as it is. Cancelling the save dialog also keeps your work open.</p>
   </div>
 </div>
 
@@ -735,7 +736,8 @@ python -m pip install -e ".[all]"</pre>
   <div class="step-num">3</div>
   <div class="step-body">
     <h4>Load QuickNII JSON/XML for re-curation</h4>
-    <p>Pick an existing QuickNII <code>.json</code> or <code>.xml</code> with the same dialog. Species and markers are preserved when available.</p>
+    <p>Pick an existing QuickNII <code>.json</code> or <code>.xml</code> with the same dialog. Species and markers are preserved when available. The images are not needed: <em>Review &amp; fix</em> and <em>Export</em> open straight away, and the histology preview shows <em>Image preview unavailable</em>.</p>
+    <p><strong>Example:</strong> load <code>DeepSliceResults.json</code>, press <span class="sc">Ctrl+4</span>, set anchors on the first and last section, click <em>Distribute Between Anchors</em>, then press <span class="sc">Ctrl+S</span>. The dot in the <em>Session:</em> label disappears once the session is saved.</p>
   </div>
 </div>
 
@@ -743,7 +745,8 @@ python -m pip install -e ".[all]"</pre>
   <div class="step-num">4</div>
   <div class="step-body">
     <h4>Start fresh</h4>
-    <p><em>New Session</em> (<span class="sc">Ctrl+N</span>) resets the workspace; if you have unsaved changes you are asked first. Closing the window asks the same question.</p>
+    <p><em>New Session</em> (<span class="sc">Ctrl+N</span>) resets the workspace. With unsaved changes, <em>New Session</em> and closing the window ask the same <em>Save Session</em> / <em>Don't Save</em> / <em>Cancel</em> question.</p>
+    <p><strong>Session Is Busy?</strong> While an alignment or file load is running, another session cannot be opened. Wait, or click <em>Cancel Alignment</em> on the <em>Run alignment</em> page and try again. Closing the window during a run asks before it stops the run (<em>Stop and Exit</em> / <em>Keep Running</em>).</p>
   </div>
 </div>
 
