@@ -18,6 +18,8 @@ here.
 
 ## Completed
 
+- 2026-12-22T23:50:00Z | Astra | PKG-20261222-notice-metadata | Align only package license metadata to the checked-in notice and upstream package metadata. Built wheel and sdist; old wheel reported GPL despite carrying MIT text. Corrected artifacts carry identical LICENSE and MIT metadata; all 35 other wheel members unchanged. Owner review required before merge. No publication or mirror changes.
+
 ### 2026-11-07 UTC - set_global_seed no longer swallows TensorFlow/Keras seeding failures
 Status: **done** (Claude)
 - Root cause: `training_utils.set_global_seed` wrapped both TF seeding calls in bare `except Exception: pass`, so a failure to seed (not just TF being absent) silently produced non-reproducible training while the function still returned the seed.
