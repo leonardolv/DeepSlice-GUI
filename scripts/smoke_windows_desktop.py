@@ -14,7 +14,7 @@ os.environ.setdefault("CUDA_VISIBLE_DEVICES", "-1")
 import numpy as np
 import pandas as pd
 import tensorflow as tf
-from PIL import Image
+from create_synthetic_demo import create_demo
 from PySide6.QtCore import QSettings, QTimer
 from PySide6.QtWidgets import QApplication
 
@@ -22,6 +22,16 @@ import DeepSlice
 from DeepSlice.gui.app import main
 from DeepSlice.gui.main_window import DeepSliceMainWindow
 from DeepSlice.read_and_write.QuickNII_functions import read_QUINT_JSON, read_QuickNII_XML
+
+
+def capture_screen(window, filename):
+    output = os.environ.get("DEEPSLICE_SMOKE_SCREENSHOTS")
+    if output:
+        directory = Path(output)
+        directory.mkdir(parents=True, exist_ok=True)
+        pixmap = window.grab()
+        assert not pixmap.isNull() and pixmap.save(str(directory / filename))
+        print("Saved offscreen synthetic screenshot:", filename, flush=True)
 
 
 def run_smoke():
@@ -47,21 +57,18 @@ def run_smoke():
                 window = windows[0]
                 assert window.select_species("mouse")
                 assert window.page_count == 5
-                names = ["section_s001.png", "section_s002.png", "section_s003.png"]
-                for name in names:
-                    Image.new("RGB", (1024, 640), "white").save(root / name)
-                window.state.set_images([str(root / name) for name in names])
-                window.state.predictions = pd.DataFrame({
-                    "Filenames": names, "nr": [1, 2, 3],
-                    "height": [640] * 3, "width": [1024] * 3,
-                    "ox": [481.1, 482.2, 483.3], "oy": [310., 300., 290.],
-                    "oz": [333., 334., 335.],
-                    "ux": [-502., -501.5, -503.1], "uy": [.70, .72, .71],
-                    "uz": [9.8, 10.1, 9.6],
-                    "vx": [-8.1, -8., -8.3], "vy": [1.30, 1.31, 1.29],
-                    "vz": [-381., -380.5, -381.4],
-                })
-                expected = window.state.predictions.copy()
+                session, expected = create_demo(root / "practice")
+                names = expected["Filenames"].tolist()
+                assert window.trigger_load_session(str(session)) == str(session)
+                assert window.state.predictions is not None
+                assert window.state.predictions["Filenames"].tolist() == names
+                assert len(window.state.image_paths) == 3
+                assert all(Path(path).is_file() for path in window.state.image_paths)
+                window.stack.setCurrentIndex(0)
+                QApplication.processEvents()
+                capture_screen(window, "01-synthetic-ingestion-offscreen.png")
+                window.stack.setCurrentIndex(4)
+                QApplication.processEvents()
                 columns = ["ox", "oy", "oz", "ux", "uy", "uz", "vx", "vy", "vz"]
                 window.output_dir_edit.setText(str(root))
                 for index, suffix in [(0, "json"), (1, "xml")]:
@@ -82,6 +89,8 @@ def run_smoke():
                     np.testing.assert_allclose(parsed[columns], expected[columns], rtol=1e-6, atol=1e-6)
                     assert parsed["nr"].astype(int).tolist() == [1, 2, 3]
                     print("Verified GUI export:", suffix, "and CSV, 3 aligned sections", flush=True)
+                QApplication.processEvents()
+                capture_screen(window, "02-synthetic-export-offscreen.png")
                 result["finished"] = True
                 app.exit(0)
             except Exception:
