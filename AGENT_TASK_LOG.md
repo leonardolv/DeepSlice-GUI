@@ -24,6 +24,37 @@ Status: **done** (Claude)
 - Fix: only `ImportError` (TF optional) is silent; any other failure logs a warning naming the seed and error. Added two tests in `tests/test_training_utils.py` (warning logged on Keras failure; silent when TF missing); the first failed before the fix.
 - Validation: `pytest tests/test_training_utils.py tests/test_training_pipeline.py` 47 passed. Full suite: 3 pre-existing failures in `test_neural_network_utils.py` caused by scikit-image missing in this sandbox (unrelated). Ruff findings (67) are pre-existing, none introduced.
 
+### 2026-12-22T00:45Z - GUI-20261222-DS1 (Claude): Add images table no longer mixes up section numbers. Details in GUI_UX_TASK_LOG.md. PR open, not merged.
+- 2026-12-21 UTC (Claude): GUI-20261221-DS1, unsaved-work guard, QuickNII review unlock and top-bar wrapping - see `GUI_UX_TASK_LOG.md`.
+
+### 2026-12-21 UTC - QUINT JSON/QuickNII XML readers crashed on null or malformed anchoring and on empty files
+Status: **done** (Claude)
+
+**Root cause.** `read_QUINT_JSON` passed `anchoring` through verbatim, so `null`, a short/empty list or a non-list made the frame construction raise (`inhomogeneous shape` / `Columns must be same length as key`); a file with no slices, or a QuickNII XML `<series>` without `<slice>` children, also raised.
+
+**Fix.** `_anchoring_or_nan` turns anything but nine numbers into nine NaN (unaligned); both readers assign the vector columns through a fixed-shape float array so empty inputs yield an empty frame.
+
+**Validation.** New `tests/test_quint_json_malformed_anchoring.py` (5 tests red before); full suite 609 passed, 12 skipped (7 qtbot errors: libEGL missing in sandbox).
+
+### 2026-12-20 UTC - QUINT JSON without height/width broke re-export
+Status: **done** (Claude)
+
+**Root cause.** `read_QUINT_JSON` filled absent optional `height`/`width` with `[]`. `write_QuickNII_XML` then raised `ValueError` (truth value of an empty array) on `pd.isna`, and `write_QUINT_JSON` wrote `"height": []`.
+
+**Fix.** Missing sizes load as NaN, which both writers already omit.
+
+**Validation.** New `tests/test_quint_json_missing_size.py` (3 tests, red before); full suite 606 passed, 9 skipped (7 qtbot errors only because Qt libs are unavailable in the sandbox). PR: branch `claude/bold-cray-y4cj8t`.
+
+
+### 2026-12-20 UTC - QUINT JSON slices without `nr` were read as `[]`
+Status: **done** (Claude)
+
+**Root cause.** `read_QUINT_JSON` defaulted a missing `nr` to `[]`, which showed up as `nr="[]"` in the XML export. The height/width half of this was fixed concurrently in #78 and is not claimed here.
+
+**Fix.** A missing `nr` falls back to the 1-based position.
+
+**Validation.** New `tests/test_quint_json_missing_nr.py`; full suite run offscreen.
+
 ### 2026-12-18 UTC - Auto bad-section detection ignored outliers when any section was unaligned
 Status: **done** (Claude)
 
@@ -120,6 +151,24 @@ Status: **done**
 - Fix: all three use `atomic_io.write_json_atomic`.
 - Validation: new `tests/test_training_json_atomic.py` (previous file survives a failing write, no temp left); 58 training tests passed, 1 skipped (system python; the default python lacks pandas).
 
+
+### 2026-12-08 UTC - Fix PySide6/matplotlib Qt Backend Import Order Startup Crash
+Status: **done** (Antigravity)
+- `DeepSlice/gui/main_window.py`: Set `os.environ.setdefault("QT_API", "pyside6")` and moved `PySide6` imports before `matplotlib.backends.backend_qtagg` to prevent `ImportError: DLL load failed while importing QtCore` when competing Qt bindings are installed.
+- `tests/test_ui_accessibility_and_startup.py`: Added `test_main_window_imports_pyside6_before_matplotlib` verifying fresh-process import with `QT_API` unset.
+- Validation: `ruff check DeepSlice/gui/main_window.py tests/test_ui_accessibility_and_startup.py --select F821,F822,F823,E9,F63,F7,B023` clean (`All checks passed!`); `QT_QPA_PLATFORM=offscreen python -m pytest tests/ -q --tb=short` (581 passed, 9 skipped, 0 errors).
+
+### 2026-12-05 UTC - Replace unparented QTimer.singleShot callbacks, fix double-click copy button label lockup, and stop transient timers on close
+Status: **done** (Antigravity)
+- `DeepSlice/gui/main_window.py`: Replaced unparented `QTimer.singleShot` calls in `_copy_console`, `_copy_export_path`, and `_refresh_step_states` with parented `QTimer(self)` instances (`_copy_console_reset_timer`, `_copy_export_path_reset_timer`, `_step_highlight_timer`) stopped in `_stop_window_timers()`; extracted shared `_show_copy_button_feedback()` and `_reset_copy_button()` helpers so repeated rapid clicks preserve the original button label instead of locking on `"✓ Copied!"`; added `_clear_step_highlight()` with `RuntimeError` guards.
+- `tests/test_ui_accessibility_and_startup.py`: Added `test_transient_timers_double_click_copy_reset_and_close_cleanup` verifying rapid double-click label preservation, step highlight clearing, and closeEvent timer shutdown.
+- Validation: `ruff check DeepSlice/gui/main_window.py tests/test_ui_accessibility_and_startup.py --select F821,F822,F823,E9,F63,F7,B023` clean; `QT_QPA_PLATFORM=offscreen python -m pytest tests/ -q --tb=short` (580 passed, 9 skipped, 0 errors).
+
+### 2026-12-05 UTC - Fix QStatusBar undefined annotation, closeEvent timer cleanup, and onboarding QSettings bool parsing
+Status: **done** (Antigravity)
+- `DeepSlice/gui/main_window.py`: Imported `QStatusBar` from `PySide6.QtWidgets` (fixing ruff `F821`); replaced unparented `QTimer.singleShot` with `self._startup_dialogs_timer`; added `_stop_window_timers()` invoked on accepted `closeEvent` to stop `_startup_dialogs_timer`, `_prediction_clock_timer`, `_run_animation_timer`, and `toast_overlay._dismiss_timer`; parsed `onboarding_complete` via `_setting_to_bool()`.
+- `tests/test_ui_accessibility_and_startup.py`: Added `test_status_bar_type_hint_timer_cleanup_and_onboarding_bool_setting` covering type hint resolution, timer cleanup on close, and `"false"` QSettings parsing.
+- Validation: `ruff check DeepSlice/gui/main_window.py tests/test_ui_accessibility_and_startup.py --select F821,F822,F823,E9,F63,F7,B023` clean; `QT_QPA_PLATFORM=offscreen python -m pytest tests/ -q --tb=short` (579 passed, 9 skipped, 0 errors).
 
 ### 2026-11-23 UTC - Confirmation dialogs action-verb modernization, dialog accessible descriptions, fullscreen preview and validation triggers, and deprecation remediation
 Status: **done** (Antigravity)

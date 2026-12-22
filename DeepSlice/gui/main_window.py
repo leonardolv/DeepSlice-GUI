@@ -22,9 +22,7 @@ from typing import Callable, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
-
-from matplotlib.figure import Figure
+os.environ.setdefault("QT_API", "pyside6")
 
 from PySide6.QtCore import (
 
@@ -111,6 +109,7 @@ from PySide6.QtWidgets import (
     QGroupBox,
 
     QHBoxLayout,
+    QHeaderView,
 
     QLabel,
 
@@ -146,6 +145,8 @@ from PySide6.QtWidgets import (
 
     QStackedWidget,
 
+    QStatusBar,
+
     QTableWidget,
 
     QTableWidgetItem,
@@ -161,6 +162,10 @@ from PySide6.QtWidgets import (
     QSpinBox,
 
 )
+
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
+
+from matplotlib.figure import Figure
 
 from PIL import Image
 
@@ -1711,6 +1716,24 @@ class DeepSliceMainWindow(QMainWindow):
 
         self._run_button_dots = 0
 
+        self._copy_console_default_text: Optional[str] = None
+        self._copy_console_reset_timer = QTimer(self)
+        self._copy_console_reset_timer.setSingleShot(True)
+        self._copy_console_reset_timer.setInterval(1500)
+        self._copy_console_reset_timer.timeout.connect(self._reset_copy_console_button)
+
+        self._copy_export_path_default_text: Optional[str] = None
+        self._copy_export_path_reset_timer = QTimer(self)
+        self._copy_export_path_reset_timer.setSingleShot(True)
+        self._copy_export_path_reset_timer.setInterval(2000)
+        self._copy_export_path_reset_timer.timeout.connect(self._reset_copy_export_path_button)
+
+        self._highlighted_step_indices: set = set()
+        self._step_highlight_timer = QTimer(self)
+        self._step_highlight_timer.setSingleShot(True)
+        self._step_highlight_timer.setInterval(320)
+        self._step_highlight_timer.timeout.connect(self._clear_step_highlight)
+
 
 
         self.app_version = "Unknown"
@@ -1763,7 +1786,10 @@ class DeepSliceMainWindow(QMainWindow):
 
         self._setup_tab_order()
 
-        QTimer.singleShot(150, self._show_startup_dialogs)
+        self._startup_dialogs_timer = QTimer(self)
+        self._startup_dialogs_timer.setSingleShot(True)
+        self._startup_dialogs_timer.timeout.connect(self._show_startup_dialogs)
+        self._startup_dialogs_timer.start(150)
 
         self._notify_startup_progress("Ready", 100)
 
@@ -4007,6 +4033,10 @@ class DeepSliceMainWindow(QMainWindow):
 
         body_split.addWidget(main_column)
 
+        # Dragging the divider must not hide the workspace: a blank page would be saved and restored.
+
+        body_split.setCollapsible(1, False)
+
         body_split.setStretchFactor(0, 0)
 
         body_split.setStretchFactor(1, 1)
@@ -4975,7 +5005,7 @@ class DeepSliceMainWindow(QMainWindow):
         self.save_session_button.setAccessibleName("Save Current Session")
         self.save_session_button.setToolTip("Save the current state and alignments to file (Ctrl+S)")
         self.save_session_button.setCursor(Qt.PointingHandCursor)
-        self.save_session_button.clicked.connect(self._save_session)
+        self.save_session_button.clicked.connect(lambda _checked=False: self._save_session())
 
         self.load_session_button = QPushButton("Load Session / QuickNII")
         self.load_session_button.setObjectName("loadSessionBtn")
@@ -4984,7 +5014,7 @@ class DeepSliceMainWindow(QMainWindow):
         self.load_session_button.setCursor(Qt.PointingHandCursor)
         self.load_session_menu = QMenu(self.load_session_button)
         self.load_session_action = self.load_session_menu.addAction("Browse...")
-        self.load_session_action.triggered.connect(self._load_session_or_quint)
+        self.load_session_action.triggered.connect(lambda _checked=False: self._load_session_or_quint())
         self.load_session_menu.addSeparator()
         self.recent_sessions_actions = []
         for i in range(5):
@@ -5051,7 +5081,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.copy_error_action = self.error_menu.addAction("Copy Last Error")
 
-        self.copy_error_action.triggered.connect(self._copy_last_error_report)
+        self.copy_error_action.triggered.connect(lambda _checked=False: self._copy_last_error_report())
 
         self.copy_error_action.setEnabled(False)
 
@@ -5179,11 +5209,11 @@ class DeepSliceMainWindow(QMainWindow):
 
         target = self._top_row_primary if wide else self._top_row_actions
 
-        if not wide:
+        # On their own row the buttons need the full width: a stretch beside them
 
-            target.addStretch(1)
+        # leaves only the widest button's width and stacks them in one column.
 
-        target.addWidget(self._top_actions_container)
+        target.addWidget(self._top_actions_container, 0 if wide else 1)
 
 
 
@@ -5249,7 +5279,7 @@ class DeepSliceMainWindow(QMainWindow):
 
                 # Lambda with default arg to capture the current path
 
-                action.triggered.connect(lambda checked=False, path=path: self._load_session_file(path))
+                action.triggered.connect(lambda checked=False, path=path: self._open_session_file(path))
 
             else:
 
@@ -6488,7 +6518,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         settings = self._settings
 
-        onboarding_complete = bool(settings.value("onboarding_complete", False))
+        onboarding_complete = self._setting_to_bool(settings.value("onboarding_complete", False))
 
         if not onboarding_complete:
 
@@ -6660,18 +6690,58 @@ class DeepSliceMainWindow(QMainWindow):
 
         
 
+    # Background tasks whose result is written into the open session.
+    _SESSION_TASKS = ("_run_prediction_task", "screen_input_quality", "_load_quint_task")
+
+    def _session_task_running(self) -> bool:
+        return any(worker.task_name in self._SESSION_TASKS for worker in self.active_workers.values())
+
+    def _can_replace_session(self) -> bool:
+        """Refuse to swap the session under a task that will still write to it."""
+        if not self._session_task_running():
+            return True
+        self._actionable_warning(
+            title="Session Is Busy",
+            message=(
+                "An alignment or file load is still running for this session.\n\n"
+                "Wait for it to finish, or press Cancel Alignment on the Run alignment page, then try again."
+            ),
+        )
+        return False
+
+    def _resolve_unsaved_changes(self, message: str) -> bool:
+        """Offer to save before work is lost. Return True when it is safe to go on."""
+        if not getattr(self.state, "is_dirty", False) or _is_headless():
+            return True
+        if not self.state.image_paths and self.state.predictions is None:
+            return True  # an empty workspace, for example after Clear All
+        box = self._create_confirm_dialog(
+            title="Unsaved Changes",
+            message=message,
+            confirm_text="Save Session",
+            cancel_text="Cancel",
+        )
+        discard_btn = box.addButton("Don't Save", QMessageBox.DestructiveRole)
+        discard_btn.setObjectName("confirmActionDiscardBtn")
+        discard_btn.setAccessibleName("Continue without saving")
+        discard_btn.setToolTip("Discard the unsaved changes and continue")
+        discard_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        box.setEscapeButton(box.cancel_btn)
+        box.exec()
+        if box.clickedButton() is box.confirm_btn:
+            # A cancelled file dialog or a failed write leaves the work unsaved.
+            return self._save_session() is not None
+        return box.clickedButton() is discard_btn
+
     def _reset_session(self):
 
-        if getattr(self.state, "is_dirty", False):
+        if not self._can_replace_session():
+            return
 
-            if not self._confirm_action(
-                title="Unsaved Changes",
-                message="You have unsaved changes. Start a new session anyway?",
-                confirm_text="Start New Session",
-                cancel_text="Cancel",
-                is_destructive=True,
-            ):
-                return
+        if not self._resolve_unsaved_changes(
+            "This session has unsaved changes. Save them before starting a new session?"
+        ):
+            return
 
         self.state = DeepSliceAppState()
 
@@ -6709,29 +6779,54 @@ class DeepSliceMainWindow(QMainWindow):
 
 
 
+    def _stop_window_timers(self) -> None:
+        """Stop active window timers when closing to prevent post-close callbacks."""
+        for attr in (
+            "_startup_dialogs_timer",
+            "_prediction_clock_timer",
+            "_run_animation_timer",
+            "_copy_console_reset_timer",
+            "_copy_export_path_reset_timer",
+            "_step_highlight_timer",
+        ):
+            timer = getattr(self, attr, None)
+            if timer is not None and timer.isActive():
+                timer.stop()
+        toast = getattr(self, "toast_overlay", None)
+        if toast is not None:
+            dismiss_timer = getattr(toast, "_dismiss_timer", None)
+            if dismiss_timer is not None and dismiss_timer.isActive():
+                dismiss_timer.stop()
+
+    def _stop_background_tasks(self) -> None:
+        """Ask a running alignment to stop and drop results nobody can see any more."""
+        self._prediction_cancel_event.set()
+        for worker in list(self.active_workers.values()):
+            worker.signals.blockSignals(True)
+
     def closeEvent(self, event):
 
-        if getattr(self.state, "is_dirty", False):
+        if self._session_task_running() and not self._confirm_action(
+            title="Alignment Still Running",
+            message="An alignment or file load is still running. Its result will be lost if you exit now.",
+            confirm_text="Stop and Exit",
+            cancel_text="Keep Running",
+            icon=QMessageBox.Warning,
+            is_destructive=True,
+        ):
+            event.ignore()
+            return
 
-            if self._confirm_action(
-                title="Unsaved Changes",
-                message="You have unsaved changes. Are you sure you want to exit?",
-                confirm_text="Exit Without Saving",
-                cancel_text="Cancel",
-                is_destructive=True,
-            ):
-                self._persist_window_preferences()
-                event.accept()
-            else:
-                event.ignore()
+        if not self._resolve_unsaved_changes(
+            "This session has unsaved changes. Save them before you exit?"
+        ):
+            event.ignore()
+            return
 
-        else:
-
-            self._persist_window_preferences()
-
-            event.accept()
-
-            
+        self._stop_background_tasks()
+        self._stop_window_timers()
+        self._persist_window_preferences()
+        event.accept()
 
     def _record_error(self, context: str, error_text: str):
 
@@ -7370,7 +7465,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.add_folder_button.setAccessibleName("Add Folder")
 
-        self.add_folder_button.clicked.connect(self._add_folder)
+        self.add_folder_button.clicked.connect(lambda _checked=False: self._add_folder())
 
         self.add_files_button = QPushButton("Add Files")
         self.add_files_button.setObjectName("addFilesBtn")
@@ -7379,7 +7474,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.add_files_button.setAccessibleName("Add Files")
 
-        self.add_files_button.clicked.connect(self._add_files)
+        self.add_files_button.clicked.connect(lambda _checked=False: self._add_files())
 
         self.clear_images_button = QPushButton("Clear All")
         self.clear_images_button.setObjectName("clearImagesBtn")
@@ -7504,7 +7599,6 @@ class DeepSliceMainWindow(QMainWindow):
 
         options_layout.addLayout(orientation_row)
 
-        left_layout.addWidget(options_group)
 
 
 
@@ -7532,9 +7626,10 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.ingestion_warning_label.setObjectName("WarningText")
 
-        left_layout.addWidget(self.slice_count_label)
-
-        left_layout.addWidget(self.file_size_summary_label)
+        counts_row = QHBoxLayout()
+        counts_row.addWidget(self.slice_count_label)
+        counts_row.addWidget(self.file_size_summary_label, stretch=1)
+        left_layout.addLayout(counts_row)
 
         left_layout.addWidget(self.ingestion_summary_banner)
 
@@ -7549,15 +7644,24 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.index_table.setHorizontalHeaderLabels(["Filename", "Detected Index", "Status"])
 
-        self.index_table.horizontalHeader().setStretchLastSection(True)
+        # The section number sits at the end of the name, so shorten long names in the middle
+        self.index_table.setTextElideMode(Qt.ElideMiddle)
+        self.index_table.setWordWrap(False)
+        index_header = self.index_table.horizontalHeader()
+        index_header.setSectionResizeMode(0, QHeaderView.Stretch)
+        index_header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        index_header.setSectionResizeMode(2, QHeaderView.ResizeToContents)
 
         self.index_table.setSelectionBehavior(QAbstractItemView.SelectRows)
 
         self.index_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
 
+        self.index_table.sortByColumn(1, Qt.AscendingOrder)
         self.index_table.setSortingEnabled(True)
 
+        self.index_table.setMinimumHeight(150)
         left_layout.addWidget(self.index_table, stretch=1)
+        left_layout.addWidget(options_group)
 
 
 
@@ -7571,7 +7675,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         thumbnail_header = QHBoxLayout()
 
-        thumbnail_header.addWidget(QLabel("Thumbnail Grid (cached previews)"))
+        thumbnail_header.addWidget(QLabel("Thumbnails"))
 
 
 
@@ -7608,7 +7712,8 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.thumbnail_filter_edit.setPlaceholderText("Filter by filename...")
 
-        self.thumbnail_filter_edit.setFixedWidth(200)
+        self.thumbnail_filter_edit.setMinimumWidth(110)
+        self.thumbnail_filter_edit.setMaximumWidth(200)
 
         self.thumbnail_filter_edit.textChanged.connect(self._filter_thumbnails)
 
@@ -8367,29 +8472,38 @@ class DeepSliceMainWindow(QMainWindow):
 
 
 
+    def _show_copy_button_feedback(self, button_attr: str, text_attr: str, timer: QTimer) -> None:
+        """Temporarily show '✓ Copied!' on a copy button without clobbering its original label."""
+        button = getattr(self, button_attr, None)
+        if button is None:
+            return
+        current_text = button.text()
+        if getattr(self, text_attr, None) is None and current_text != "✓ Copied!":
+            setattr(self, text_attr, current_text)
+        button.setText("✓ Copied!")
+        timer.start()
+
+    def _reset_copy_button(self, button_attr: str, text_attr: str, fallback: str) -> None:
+        """Restore a copy button label after temporary feedback, ignoring deleted Qt widgets."""
+        default_text = getattr(self, text_attr, None) or fallback
+        setattr(self, text_attr, None)
+        try:
+            button = getattr(self, button_attr, None)
+            if button is not None:
+                button.setText(default_text)
+        except RuntimeError:
+            pass
+
     def _copy_console(self):
 
         QApplication.clipboard().setText(self.console_output.toPlainText())
+        self._show_copy_button_feedback(
+            "copy_console_button", "_copy_console_default_text", self._copy_console_reset_timer
+        )
 
-        if hasattr(self, "copy_console_button"):
-
-            original_text = self.copy_console_button.text()
-
-            self.copy_console_button.setText("✓ Copied!")
-
-            def _reset():
-
-                try:
-
-                    if hasattr(self, "copy_console_button"):
-
-                        self.copy_console_button.setText(original_text)
-
-                except RuntimeError:
-
-                    pass
-
-            QTimer.singleShot(1500, _reset)
+    def _reset_copy_console_button(self) -> None:
+        """Restore the console copy button text after temporary copied feedback."""
+        self._reset_copy_button("copy_console_button", "_copy_console_default_text", "Copy")
 
 
 
@@ -9294,7 +9408,9 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.save_training_split_button.setToolTip("Export dataset split manifest to JSON")
 
-        self.save_training_split_button.clicked.connect(self._save_training_split_manifest)
+        self.save_training_split_button.clicked.connect(
+            lambda _checked=False: self._save_training_split_manifest()
+        )
 
 
 
@@ -9308,7 +9424,9 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.save_training_metadata_button.setToolTip("Export training configuration metadata to JSON")
 
-        self.save_training_metadata_button.clicked.connect(self._save_training_metadata_manifest)
+        self.save_training_metadata_button.clicked.connect(
+            lambda _checked=False: self._save_training_metadata_manifest()
+        )
 
 
 
@@ -11158,7 +11276,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.browse_output_dir_button.setCursor(Qt.PointingHandCursor)
 
-        self.browse_output_dir_button.clicked.connect(self._browse_output_directory)
+        self.browse_output_dir_button.clicked.connect(lambda _checked=False: self._browse_output_directory())
 
         output_dir_row.addWidget(self.output_dir_edit)
 
@@ -11388,7 +11506,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.quicknii_browse_button.setCursor(Qt.PointingHandCursor)
 
-        self.quicknii_browse_button.clicked.connect(self._browse_quicknii_path)
+        self.quicknii_browse_button.clicked.connect(lambda _checked=False: self._browse_quicknii_path())
 
         quicknii_row.addWidget(self.quicknii_path_edit)
 
@@ -12400,17 +12518,28 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _max_unlocked_step(self) -> int:
 
-        if len(self.state.image_paths) == 0:
+        # A loaded QuickNII file has an alignment but usually no images.
+        if self.state.predictions is not None:
 
-            return 0
+            return 4
 
-        if self.state.predictions is None:
-
-            return 2
-
-        return 4
+        return 0 if len(self.state.image_paths) == 0 else 2
 
 
+
+    def _clear_step_highlight(self) -> None:
+        """Clear temporary completion highlight backgrounds on sidebar steps."""
+        indices = list(self._highlighted_step_indices)
+        self._highlighted_step_indices.clear()
+        try:
+            if not hasattr(self, "step_list"):
+                return
+            for idx in indices:
+                item = self.step_list.item(idx)
+                if item is not None:
+                    item.setBackground(QColor("transparent"))
+        except RuntimeError:
+            pass
 
     def _refresh_step_states(self):
 
@@ -12463,26 +12592,11 @@ class DeepSliceMainWindow(QMainWindow):
 
 
             if idx in newly_completed:
-
                 item.setBackground(QColor("#1E6FFF"))
+                self._highlighted_step_indices.add(idx)
 
-                QTimer.singleShot(
-
-                    320,
-
-                    lambda i=idx: (
-
-                        self.step_list.item(i).setBackground(QColor("transparent"))
-
-                        if self.step_list.item(i) is not None
-
-                        else None
-
-                    ),
-
-                )
-
-
+        if newly_completed:
+            self._step_highlight_timer.start()
 
         self._update_step_guidance()
 
@@ -12535,6 +12649,8 @@ class DeepSliceMainWindow(QMainWindow):
 
 
     def _add_folder(self, folder: Optional[str] = None) -> Optional[List[str]]:
+        if isinstance(folder, bool):
+            folder = None
         if folder is None:
             if _is_headless():
                 return None
@@ -12547,6 +12663,8 @@ class DeepSliceMainWindow(QMainWindow):
         return image_paths
 
     def _add_files(self, files: Optional[Union[List[str], str]] = None) -> Optional[List[str]]:
+        if isinstance(files, bool):
+            files = None
         if files is None:
             if _is_headless():
                 return None
@@ -12606,6 +12724,20 @@ class DeepSliceMainWindow(QMainWindow):
         )
 
 
+
+    @staticmethod
+    def _format_index_ranges(indices: List[int], total: int, max_ranges: int = 6) -> str:
+        """Write section numbers as short ranges, for example "2-5, 7, 9-12"."""
+        ranges: List[List[int]] = []
+        for value in sorted(int(x) for x in indices):
+            if ranges and value == ranges[-1][1] + 1:
+                ranges[-1][1] = value
+            else:
+                ranges.append([value, value])
+        shown = ranges[:max_ranges]
+        text = ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in shown)
+        listed = sum(b - a + 1 for a, b in shown)
+        return text if listed >= total else f"{text} and {total - listed} more"
 
     def _refresh_ingestion_views(self):
 
@@ -12693,9 +12825,8 @@ class DeepSliceMainWindow(QMainWindow):
 
                 warnings.append(
 
-                    "Missing indices: "
-
-                    + ", ".join([str(x) for x in index_report["missing_indices"][:20]])
+                    f"Missing indices ({missing_count}): "
+                    + self._format_index_ranges(index_report["missing_indices"], missing_count)
 
                 )
 
@@ -12707,6 +12838,9 @@ class DeepSliceMainWindow(QMainWindow):
 
         valid_index_count = 0
 
+        # Filling a table while it sorts moves rows between two setItem calls, so a section number ended up
+        # next to another file.
+        self.index_table.setSortingEnabled(False)
         self.index_table.setRowCount(len(index_report["rows"]))
 
         warning_icon = self.style().standardIcon(QStyle.SP_MessageBoxWarning)
@@ -12722,8 +12856,12 @@ class DeepSliceMainWindow(QMainWindow):
 
 
             filename_item = QTableWidgetItem(row["filename"])
+            filename_item.setToolTip(row["filename"])
 
-            index_item = QTableWidgetItem(str(row["detected_index"]))
+            index_item = QTableWidgetItem()
+            detected = str(row["detected_index"])
+            # Stored as a number so that sorting gives 2, 10, 33 instead of 10, 2, 33
+            index_item.setData(Qt.DisplayRole, int(detected) if detected.isdigit() else detected)
 
             status_item = QTableWidgetItem(status)
 
@@ -12758,6 +12896,7 @@ class DeepSliceMainWindow(QMainWindow):
             self.index_table.setItem(row_idx, 1, index_item)
 
             self.index_table.setItem(row_idx, 2, status_item)
+        self.index_table.setSortingEnabled(True)
 
 
 
@@ -12849,6 +12988,7 @@ class DeepSliceMainWindow(QMainWindow):
 
 
 
+        previously_selected = [it.data(Qt.UserRole) for it in self.thumbnail_list.selectedItems()]
         self.thumbnail_list.clear()
 
         if len(entries) > 40:
@@ -12960,8 +13100,14 @@ class DeepSliceMainWindow(QMainWindow):
 
 
         if self.thumbnail_list.count() == 0:
-
             self.ingestion_preview.clear_with_text("No images loaded\nDrag your brain slice images here")
+        else:
+            # Rebuilding the list clears its selection: show the same image again, or the first one after loading
+            items = [self.thumbnail_list.item(i) for i in range(self.thumbnail_list.count())]
+            shown = next((it for it in items if it.data(Qt.UserRole) in previously_selected), None)
+            if shown is None:
+                shown = next((it for it in items if not it.isHidden()), items[0])
+            self.thumbnail_list.setCurrentItem(shown)
 
 
 
@@ -13442,6 +13588,8 @@ class DeepSliceMainWindow(QMainWindow):
             self._show_toast("Load images before exporting split manifest.", timeout_ms=3000, level="warning")
             return None
 
+        if isinstance(filename, bool):
+            filename = None
         if filename is None:
             if _is_headless():
                 return None
@@ -13480,6 +13628,8 @@ class DeepSliceMainWindow(QMainWindow):
             self._show_toast("Load images before exporting training metadata.", timeout_ms=3000, level="warning")
             return None
 
+        if isinstance(filename, bool):
+            filename = None
         if filename is None:
             if _is_headless():
                 return None
@@ -15300,6 +15450,12 @@ class DeepSliceMainWindow(QMainWindow):
 
 
 
+    def _mark_anchors_changed(self):
+        """Anchors are stored in the session file, so changing them is unsaved work."""
+        self.state.is_dirty = True
+        self._refresh_anchor_list()
+        self._update_session_status()
+
     def _set_anchor_for_current_slice(self):
 
         if not self._is_curation_step_active():
@@ -15320,7 +15476,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         self._anchor_depth_targets[source_index] = float(self.anchor_depth_spin.value())
 
-        self._refresh_anchor_list()
+        self._mark_anchors_changed()
 
         self._show_toast(f"Anchor set for slice {source_index + 1}", timeout_ms=2200)
 
@@ -15342,7 +15498,7 @@ class DeepSliceMainWindow(QMainWindow):
 
             self._anchor_depth_targets.pop(source_index, None)
 
-            self._refresh_anchor_list()
+            self._mark_anchors_changed()
 
             self._show_toast(f"Anchor removed for slice {source_index + 1}", timeout_ms=2200)
 
@@ -15356,7 +15512,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         self._anchor_depth_targets = {}
 
-        self._refresh_anchor_list()
+        self._mark_anchors_changed()
 
         self._show_toast("Anchor set cleared", timeout_ms=2200)
 
@@ -17198,6 +17354,8 @@ class DeepSliceMainWindow(QMainWindow):
 
         self._refresh_step_states()
 
+        self._update_session_status()
+
 
 
     def _set_all_flags(self, check_state: Qt.CheckState):
@@ -18043,6 +18201,8 @@ class DeepSliceMainWindow(QMainWindow):
 
 
     def _browse_output_directory(self, directory: Optional[str] = None) -> Optional[str]:
+        if isinstance(directory, bool):
+            directory = None
         if directory is None:
             if _is_headless():
                 return None
@@ -18053,6 +18213,8 @@ class DeepSliceMainWindow(QMainWindow):
         return None
 
     def _browse_quicknii_path(self, path: Optional[str] = None) -> Optional[str]:
+        if isinstance(path, bool):
+            path = None
         if path is None:
             if _is_headless():
                 return None
@@ -18277,12 +18439,13 @@ class DeepSliceMainWindow(QMainWindow):
         QApplication.clipboard().setText(target_file)
 
         self._show_toast(f"Copied export path: {target_file}", timeout_ms=3000)
+        self._show_copy_button_feedback(
+            "copy_export_path_button", "_copy_export_path_default_text", self._copy_export_path_reset_timer
+        )
 
-        original_text = self.copy_export_path_button.text()
-
-        self.copy_export_path_button.setText("✓ Copied!")
-
-        QTimer.singleShot(2000, lambda: self.copy_export_path_button.setText(original_text))
+    def _reset_copy_export_path_button(self) -> None:
+        """Restore the export path copy button text after temporary copied feedback."""
+        self._reset_copy_button("copy_export_path_button", "_copy_export_path_default_text", "Copy Path")
 
 
 
@@ -18935,6 +19098,8 @@ class DeepSliceMainWindow(QMainWindow):
 
 
     def _save_session(self, filename: Optional[str] = None) -> Optional[str]:
+        if isinstance(filename, bool):
+            filename = None
         if filename is None:
             if _is_headless():
                 return None
@@ -18986,6 +19151,10 @@ class DeepSliceMainWindow(QMainWindow):
         return filename
 
     def _load_session_or_quint(self, filename: Optional[str] = None) -> Optional[str]:
+        if isinstance(filename, bool):
+            filename = None
+        if not self._can_replace_session():
+            return None
         if filename is None:
             if _is_headless():
                 return None
@@ -18999,10 +19168,21 @@ class DeepSliceMainWindow(QMainWindow):
                 return None
             filename = selected
 
+        return filename if self._open_session_file(filename) else None
+
+
+
+    def _open_session_file(self, filename: str) -> bool:
+        """Load a file the user picked, after protecting the open session."""
+        if not self._can_replace_session():
+            return False
+        if not self._resolve_unsaved_changes(
+            "This session has unsaved changes. Save them before loading "
+            f"{os.path.basename(filename)}?"
+        ):
+            return False
         self._load_session_file(filename)
-        return filename
-
-
+        return True
 
     def _load_session_file(self, filename: str):
 

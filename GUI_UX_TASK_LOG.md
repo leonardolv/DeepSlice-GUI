@@ -2,8 +2,117 @@
 
 ## In Progress
 
+## Blocked / Needs Review
+
+## Backlog
+
+- [POLISH - Low] Remove unused `json` import in `DeepSlice/training/training_utils.py` and unused test imports/variables flagged by `ruff check --select F401,F841`.
 
 ## Completed
+
+### Task GUI-20261222-DS1: The Add images table showed section numbers beside the wrong files
+- **Completed**: 2026-12-22 00:45 UTC
+- **Owner**: Claude (branch `claude/bold-cray-hka2gn`, base `1cf0200`, PR open, not merged)
+- **Affected user**: anyone loading images who follows step 1 and checks the Detected Index column
+- **Problem / Root Cause**:
+  - The table was filled while its sorting was active, so Qt moved rows between two `setItem` calls. Loading s010, s002 and s033 showed 33 beside `m_s002.png` and nothing beside `m_s033.png`. The alignment itself uses `state`, not the table, so exported results were not affected.
+  - Numbers were sorted as text (1, 10, 2).
+  - After loading, the preview still said "No images loaded". At 1280 x 650 the table was below the fold and the page scrolled sideways.
+- **Solution & Code Changes**: `DeepSlice/gui/main_window.py`: sorting is off while the table is filled, numbers sort as numbers, first sort is by section number; the first image is previewed and a chosen image stays chosen; the table is above the filename options, long names are shortened in the middle, missing sections are written as ranges. `docs/DeepSlice-Tutorial.html`, `docs/gui_help.html`.
+- **Test Results**: new `tests/test_add_images_page.py` clicks the real column titles: 8 of 8 cases fail on the base, all pass now. Full suite 650 passed, 1 skipped (Linux, offscreen). Screenshots at 1280 x 650 (Light and Dark) and 1600 x 900 inspected. Not checked on Windows or with real sections.
+- **Status**: Completed
+
+### Task GUI-20261221-DS1: Unsaved work was dropped by Load Session, Recent files and exit; loaded QuickNII files could not be reviewed; top bar filled 40 percent of the window
+- **Completed**: 2026-12-21 20:00 UTC
+- **Owner**: Claude (branch `claude/bold-cray-5tptc0`, base `1173375`, PR open, not merged)
+- **Affected user**: someone curating an alignment who opens another file, starts a new session or closes the window; and someone who loads a QuickNII file to re-curate it.
+- **Problem / Root Cause**:
+  - `Load Session / QuickNII > Browse...`, Ctrl+O and the Recent entries replaced the open session without checking `is_dirty`. New Session and exit asked, but offered no way to save.
+  - Anchors are stored in the session file, but editing them did not mark the session as unsaved. The unsaved marker in the title was not refreshed after curation.
+  - New Session or Load during a running alignment swapped `self.state` under the worker, whose result was then finalized against the wrong session. Closing during a run neither asked nor cancelled it (closes the Backlog item about worker callbacks on a closed window).
+  - `_max_unlocked_step` returned 0 without images, so a QuickNII file loaded on its own kept Review & fix and Export locked, although the tutorial describes this workflow.
+  - Below about 1900 px window width, a stretch beside the wrapping top-bar buttons left them one button width, so they stacked in one column: 379 px high at 1024 to 1600 px wide.
+- **Solution & Code Changes** (`DeepSlice/gui/main_window.py`):
+  - One question, Save Session / Don't Save / Cancel, before New, Browse, Ctrl+O, Recent and exit. A cancelled or failed save keeps the work open. An empty workspace is not asked about.
+  - "Session Is Busy" refuses New and Load while an alignment, quality scan or QuickNII load runs. Exit asks Stop and Exit / Keep Running, then sets the cancel event and silences worker signals.
+  - Anchor edits count as unsaved; the title is refreshed after curation; a loaded alignment unlocks steps 4 and 5.
+  - The wrapped top-bar buttons use the full row (125 px high at 1024, 82 px at 1366 and 1600).
+  - `docs/DeepSlice-Tutorial.html` lesson 9 and `docs/gui_help.html` describe the new questions and recovery.
+- **Verification** (`QT_QPA_PLATFORM=offscreen`): new `tests/test_unsaved_session_guard.py` (14 tests, 11 fail on the base) and one new test in `tests/test_top_bar_min_width.py` (fails on the base). Full suite 638 passed, 9 skipped (base 623 passed, 9 skipped). Screenshots checked at 1024x700 and 1600x950.
+- **Not verified**: a real model run (weights and atlas are network downloads), Windows. No scientific output changed.
+- **Also fixed while checking the screenshots**: the divider next to the step list could collapse the workspace to zero width; that was saved and restored, so every page looked blank after a restart. The workspace pane is no longer collapsible (`test_saved_layout_cannot_hide_the_workspace`, fails without the change).
+- **Status**: Completed
+
+### Task: Fix QPushButton.clicked and QAction.triggered checked=False forwarding to file, folder, session, and error-copy slots
+- **Completed**: 2026-12-21
+- **Owner**: Antigravity
+- **Problem / Root Cause**:
+  - `QPushButton.clicked` and `QAction.triggered` emit a `checked: bool = False` argument. Nine connections in `DeepSlice/gui/main_window.py` (`save_session_button`, `load_session_action`, `copy_error_action`, `add_folder_button`, `add_files_button`, `save_training_split_button`, `save_training_metadata_button`, `browse_output_dir_button`, and `quicknii_browse_button`) wired directly to slots with an optional first parameter (`filename=None`, `folder=None`, `files=None`, `directory=None`, `path=None`, or `show_message=True`).
+  - Clicking `Save Session`, `Load Session / QuickNII -> Browse...`, `Save Split Manifest`, or `Save Training Metadata` passed `False` as the path and crashed with `AttributeError`/`TypeError`. Clicking `Add Folder`, `Add Files`, or the Export/QuickNII `Browse` buttons passed `False` and returned early without opening `QFileDialog`. Triggering `Copy Last Error` passed `show_message=False` and suppressed the confirmation toast.
+- **Solution & Code Changes**:
+  - `DeepSlice/gui/main_window.py`:
+    - Wrapped all nine `clicked`/`triggered` connections in `lambda _checked=False: ...` so Qt's checked state is discarded before calling the slot.
+    - Normalized `isinstance(arg, bool)` to `None` inside `_add_folder()`, `_add_files()`, `_save_training_split_manifest()`, `_save_training_metadata_manifest()`, `_browse_output_directory()`, `_browse_quicknii_path()`, `_save_session()`, and `_load_session_or_quint()`.
+  - `tests/test_ui_accessibility_and_startup.py`:
+    - Added `test_button_clicks_and_menu_actions_do_not_forward_checked_bool` verifying headless non-crashing clicks, interactive `QFileDialog` invocation on button clicks and menu triggers, and clipboard copy toast emission on `copy_error_action.trigger()`.
+- **Test Results & Verification Evidence** (`QT_QPA_PLATFORM=offscreen`):
+  - `python -m ruff check DeepSlice/gui/main_window.py tests/test_ui_accessibility_and_startup.py --select F821,F822,F823,E9,F63,F7,B023`: `All checks passed!` (0 errors).
+  - `python -m pytest tests/test_ui_accessibility_and_startup.py -q --tb=short`: `39 passed, 13 warnings in 14.96s` (0 errors).
+  - `python -m pytest tests/ -q --tb=short`: `623 passed, 9 skipped, 15 warnings in 23.70s` (0 failures, 0 errors).
+- **Status**: Completed
+
+### Task: Fix PySide6/matplotlib Qt backend import order startup crash in DeepSliceMainWindow
+- **Completed**: 2026-12-08
+- **Owner**: Antigravity
+- **Problem / Root Cause**:
+  - `DeepSlice/gui/main_window.py` imported `matplotlib.backends.backend_qtagg` before importing `PySide6` and without defaulting `QT_API=pyside6`. In Python environments where another Qt binding (such as PyQt6) is also installed, Matplotlib loaded the competing Qt binding's `Qt6Core.dll` first, causing `from PySide6.QtCore import ...` to crash on startup with `ImportError: DLL load failed while importing QtCore: The specified procedure could not be found`.
+- **Solution & Code Changes**:
+  - `DeepSlice/gui/main_window.py`:
+    - Set `os.environ.setdefault("QT_API", "pyside6")` and moved `PySide6` imports ahead of `matplotlib.backends.backend_qtagg`.
+  - `tests/test_ui_accessibility_and_startup.py`:
+    - Added `test_main_window_imports_pyside6_before_matplotlib` verifying clean subprocess import of `DeepSliceMainWindow` with `QT_API` unset and confirming `QT_API == "pyside6"`.
+- **Test Results & Verification Evidence**:
+  - `python -m ruff check DeepSlice/gui/main_window.py tests/test_ui_accessibility_and_startup.py --select F821,F822,F823,E9,F63,F7,B023`: 0 errors (`All checks passed!`).
+  - `QT_QPA_PLATFORM=offscreen python -m pytest tests/ -q --tb=short`: 581 passed, 9 skipped, 0 errors.
+- **Status**: Completed
+
+### Task: Replace unparented QTimer.singleShot callbacks, prevent copy-button label lockup on double-click, and stop transient timers on close
+- **Completed**: 2026-12-05
+- **Owner**: Antigravity
+- **Problem / Root Cause**:
+  - `_copy_console()`, `_copy_export_path()`, and `_refresh_step_states()` in `DeepSlice/gui/main_window.py` scheduled unparented `QTimer.singleShot` callbacks that were not stopped in `_stop_window_timers()`, allowing callbacks in `_copy_export_path()` and `_refresh_step_states()` to access deleted Qt widgets (`RuntimeError`) if the window closed before the timeout elapsed.
+  - Rapidly clicking `copy_console_button` or `copy_export_path_button` before the reset timer expired captured `"✓ Copied!"` as `original_text`, leaving the button permanently stuck on `"✓ Copied!"` instead of restoring `"Copy"` or `"Copy Path"`.
+- **Solution & Code Changes**:
+  - `DeepSlice/gui/main_window.py`:
+    - Added parented single-shot `QTimer(self)` instances (`_copy_console_reset_timer`, `_copy_export_path_reset_timer`, `_step_highlight_timer`) and stopped all three in `_stop_window_timers()` on `closeEvent()`.
+    - Added shared `_show_copy_button_feedback()` and `_reset_copy_button()` helpers so repeated copy clicks preserve the original button label and guard against `RuntimeError` on deleted widgets.
+    - Added `_clear_step_highlight()` tracking `_highlighted_step_indices` with `RuntimeError` guards instead of per-item unparented `QTimer.singleShot` lambdas.
+  - `tests/test_ui_accessibility_and_startup.py`:
+    - Added `test_transient_timers_double_click_copy_reset_and_close_cleanup` verifying double-click label preservation, step highlight reset, and timer shutdown on `win.close()`.
+- **Test Results & Verification Evidence**:
+  - `python -m ruff check DeepSlice/gui/main_window.py tests/test_ui_accessibility_and_startup.py --select F821,F822,F823,E9,F63,F7,B023`: 0 errors (`All checks passed!`).
+  - `QT_QPA_PLATFORM=offscreen python -m pytest tests/ -q --tb=short`: 580 passed, 9 skipped, 0 errors.
+- **Status**: Completed
+
+### Task: Fix QStatusBar undefined annotation, stop active window timers on close, and fix onboarding QSettings boolean parsing
+- **Completed**: 2026-12-05
+- **Owner**: Antigravity
+- **Problem / Root Cause**:
+  - `DeepSliceMainWindow.status_bar_widget` (`DeepSlice/gui/main_window.py:3581`) annotated its return type as `QStatusBar`, which was not imported from `PySide6.QtWidgets` (ruff `F821`), causing `typing.get_type_hints()` to fail with `NameError`.
+  - `DeepSliceMainWindow.__init__` scheduled `_show_startup_dialogs` with an unparented `QTimer.singleShot(150, ...)` and `closeEvent()` did not stop `_prediction_clock_timer`, `_run_animation_timer`, or `toast_overlay._dismiss_timer`, allowing timers to fire after window close.
+  - `_show_startup_dialogs()` parsed `onboarding_complete` with `bool(settings.value("onboarding_complete", False))` instead of `self._setting_to_bool(...)`, causing string `"false"` values from `QSettings` to evaluate as `True`.
+- **Solution & Code Changes**:
+  - `DeepSlice/gui/main_window.py`:
+    - Imported `QStatusBar` from `PySide6.QtWidgets`.
+    - Replaced unparented `QTimer.singleShot(150, self._show_startup_dialogs)` with `self._startup_dialogs_timer = QTimer(self)` (`setSingleShot(True)`).
+    - Added `_stop_window_timers()` called from `closeEvent()` on accept to stop `_startup_dialogs_timer`, `_prediction_clock_timer`, `_run_animation_timer`, and `toast_overlay._dismiss_timer`.
+    - Updated `_show_startup_dialogs()` to parse `onboarding_complete` via `self._setting_to_bool(...)`.
+  - `tests/test_ui_accessibility_and_startup.py`:
+    - Added `test_status_bar_type_hint_timer_cleanup_and_onboarding_bool_setting` verifying `QStatusBar` type hint resolution, timer shutdown on `close()`, and string `"false"` onboarding handling.
+- **Test Results & Verification Evidence**:
+  - `python -m ruff check DeepSlice/gui/main_window.py tests/test_ui_accessibility_and_startup.py --select F821,F822,F823,E9,F63,F7,B023`: 0 errors (`All checks passed!`).
+  - `QT_QPA_PLATFORM=offscreen python -m pytest tests/ -q --tb=short`: 579 passed, 9 skipped, 0 errors.
+- **Status**: Completed
 
 ### Task: Confirmation dialogs action-verb modernization, dialog accessible descriptions, fullscreen preview and validation triggers, and deprecation remediation
 - **Completed**: 2026-11-23

@@ -2295,3 +2295,255 @@ def test_action_verb_confirmations_and_dialog_accessible_descriptions(tmp_path):
     finally:
         win.close()
         win.deleteLater()
+
+
+def test_status_bar_type_hint_timer_cleanup_and_onboarding_bool_setting(monkeypatch):
+    """Verify QStatusBar type hint resolution, closeEvent timer cleanup, and string bool parsing."""
+    import typing
+    from PySide6.QtWidgets import QStatusBar
+    import DeepSlice.gui.main_window as mw_mod
+
+    hints = typing.get_type_hints(DeepSliceMainWindow.status_bar_widget.fget, globalns=vars(mw_mod))
+    assert hints.get("return") is QStatusBar
+
+    app = QApplication.instance() or QApplication([])
+    win = DeepSliceMainWindow()
+    prev_onboarding = win._settings.value("onboarding_complete", None)
+    prev_version = win._settings.value("last_seen_version", None)
+    try:
+        win._prediction_clock_timer.start(1000)
+        win._run_animation_timer.start(350)
+        win.toast_overlay._dismiss_timer.start(1000)
+        assert win._startup_dialogs_timer.isActive()
+        assert win._prediction_clock_timer.isActive()
+        assert win._run_animation_timer.isActive()
+        assert win.toast_overlay._dismiss_timer.isActive()
+
+        # Verify string "false" from QSettings does not suppress onboarding
+        assert win._setting_to_bool("false") is False
+        assert win._setting_to_bool("true") is True
+
+        shown = []
+        win._settings.setValue("onboarding_complete", "false")
+        win._settings.setValue("last_seen_version", win.app_version)
+        monkeypatch.setattr(win, "_show_onboarding_dialog", lambda: shown.append("onboarding"))
+        monkeypatch.setattr(win, "_show_whats_new_dialog", lambda *a: shown.append("whats_new"))
+        monkeypatch.delenv("QT_QPA_PLATFORM", raising=False)
+        monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+        win._show_startup_dialogs()
+        assert shown == ["onboarding"]
+    finally:
+        if prev_onboarding is None:
+            win._settings.remove("onboarding_complete")
+        else:
+            win._settings.setValue("onboarding_complete", prev_onboarding)
+        if prev_version is None:
+            win._settings.remove("last_seen_version")
+        else:
+            win._settings.setValue("last_seen_version", prev_version)
+        win.close()
+        assert not win._startup_dialogs_timer.isActive()
+        assert not win._prediction_clock_timer.isActive()
+        assert not win._run_animation_timer.isActive()
+        assert not win.toast_overlay._dismiss_timer.isActive()
+        win.deleteLater()
+
+
+def test_transient_timers_double_click_copy_reset_and_close_cleanup():
+    """Verify copy button double-clicks preserve labels and transient timers stop on close."""
+    from PySide6.QtGui import QColor
+
+    QApplication.instance() or QApplication([])
+    win = DeepSliceMainWindow()
+    try:
+        # Rapid repeated clicks on Copy Console must preserve original label
+        original_console_text = win.copy_console_button.text()
+        win.console_output.setPlainText("log line 1")
+        win._copy_console()
+        assert win.copy_console_button.text() == "✓ Copied!"
+        assert win._copy_console_reset_timer.isActive()
+        win._copy_console()
+        assert win.copy_console_button.text() == "✓ Copied!"
+        win._reset_copy_console_button()
+        assert win.copy_console_button.text() == original_console_text
+
+        # Rapid repeated clicks on Copy Export Path must preserve original label
+        original_export_text = win.copy_export_path_button.text()
+        win.last_export_basepath = "/tmp/fake_export"
+        win._copy_export_path()
+        assert win.copy_export_path_button.text() == "✓ Copied!"
+        assert win._copy_export_path_reset_timer.isActive()
+        win._copy_export_path()
+        assert win.copy_export_path_button.text() == "✓ Copied!"
+        win._reset_copy_export_path_button()
+        assert win.copy_export_path_button.text() == original_export_text
+
+        # Step highlight timer activates on newly completed steps and clears cleanly
+        win.state.image_paths = ["slice_01.png"]
+        win._refresh_step_states()
+        assert win._step_highlight_timer.isActive()
+        assert 0 in win._highlighted_step_indices
+        win._clear_step_highlight()
+        assert win.step_list.item(0).background().color() == QColor("transparent")
+        assert len(win._highlighted_step_indices) == 0
+
+        # Re-arm all three transient timers and verify closeEvent stops all of them
+        win._copy_console()
+        win._copy_export_path()
+        win._step_highlight_timer.start()
+        assert win._copy_console_reset_timer.isActive()
+        assert win._copy_export_path_reset_timer.isActive()
+        assert win._step_highlight_timer.isActive()
+    finally:
+        win.close()
+        assert not win._copy_console_reset_timer.isActive()
+        assert not win._copy_export_path_reset_timer.isActive()
+        assert not win._step_highlight_timer.isActive()
+        win.deleteLater()
+
+
+def test_main_window_imports_pyside6_before_matplotlib():
+    import subprocess
+    import sys
+
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import os; os.environ.pop('QT_API', None); "
+                "from DeepSlice.gui.main_window import DeepSliceMainWindow; "
+                "assert os.environ.get('QT_API') == 'pyside6'"
+            ),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+
+
+def test_button_clicks_and_menu_actions_do_not_forward_checked_bool(tmp_path, monkeypatch):
+    """Verify QPushButton.clicked / QAction.triggered do not pass checked=False into optional-path slots."""
+    from PIL import Image
+    from PySide6.QtWidgets import QFileDialog
+
+    import DeepSlice.gui.main_window as main_window_mod
+
+    QApplication.instance() or QApplication([])
+    win = DeepSliceMainWindow()
+    try:
+        folder_dir = tmp_path / "folder_imgs"
+        folder_dir.mkdir()
+        folder_img = str(folder_dir / "slice_001.png")
+        Image.new("RGB", (32, 32), color=(90, 90, 90)).save(folder_img)
+
+        direct_img = str(tmp_path / "slice_002.png")
+        Image.new("RGB", (32, 32), color=(140, 140, 140)).save(direct_img)
+
+        export_dir = str(tmp_path / "exports")
+        os.makedirs(export_dir, exist_ok=True)
+        quicknii_exe = str(tmp_path / "QuickNII.exe")
+        with open(quicknii_exe, "w", encoding="utf-8") as handle:
+            handle.write("mock")
+
+        split_manifest = str(tmp_path / "clicked_split.json")
+        meta_manifest = str(tmp_path / "clicked_meta.json")
+        session_file = str(tmp_path / "clicked_session.deepslice-session.json")
+
+        # 1. Headless mode: clicking/triggering must not crash with bool path arguments
+        win.state.add_images([direct_img])
+        win.save_session_button.click()
+        win.load_session_action.trigger()
+        win.add_folder_button.click()
+        win.add_files_button.click()
+        win.save_training_split_button.click()
+        win.save_training_metadata_button.click()
+        win.browse_output_dir_button.click()
+        win.quicknii_browse_button.click()
+
+        # 2. Interactive mode (mocked QFileDialog): button clicks and actions must invoke file pickers
+        win.state.clear_images()
+        monkeypatch.setattr(main_window_mod, "_is_headless", lambda: False)
+
+        dir_calls = []
+        open_many_calls = []
+        open_one_calls = []
+        save_calls = []
+
+        def fake_get_existing_dir(_parent, title, *_args):
+            dir_calls.append(title)
+            if "Image Folder" in title:
+                return str(folder_dir)
+            return export_dir
+
+        def fake_get_open_names(_parent, title, *_args):
+            open_many_calls.append(title)
+            return ([direct_img], "Images")
+
+        def fake_get_open_name(_parent, title, *_args):
+            open_one_calls.append(title)
+            if "QuickNII Executable" in title:
+                return (quicknii_exe, "Executables")
+            return (session_file, "DeepSlice Session")
+
+        def fake_get_save_name(_parent, title, *_args):
+            save_calls.append(title)
+            if "Training Split" in title:
+                return (split_manifest, "JSON Files")
+            if "Training Metadata" in title:
+                return (meta_manifest, "JSON Files")
+            return (session_file, "DeepSlice Session")
+
+        monkeypatch.setattr(QFileDialog, "getExistingDirectory", staticmethod(fake_get_existing_dir))
+        monkeypatch.setattr(QFileDialog, "getOpenFileNames", staticmethod(fake_get_open_names))
+        monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(fake_get_open_name))
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(fake_get_save_name))
+
+        win.add_folder_button.click()
+        assert folder_img in win.state.image_paths
+
+        win.add_files_button.click()
+        assert direct_img in win.state.image_paths
+
+        win.browse_output_dir_button.click()
+        assert win.output_dir_edit.text() == export_dir
+
+        win.quicknii_browse_button.click()
+        assert win.quicknii_path_edit.text() == quicknii_exe
+
+        win.save_training_split_button.click()
+        assert os.path.exists(split_manifest)
+
+        win.save_training_metadata_button.click()
+        assert os.path.exists(meta_manifest)
+
+        win.save_session_button.click()
+        assert os.path.exists(session_file)
+
+        win.state.clear_images()
+        win.load_session_action.trigger()
+        assert len(win.state.image_paths) == 2
+
+        assert len(dir_calls) == 2
+        assert len(open_many_calls) == 1
+        assert len(open_one_calls) == 2
+        assert len(save_calls) == 3
+
+        # 3. Copy Last Error action must show confirmation toast (show_message=True, not checked=False)
+        toast_messages = []
+        monkeypatch.setattr(
+            win,
+            "_show_toast",
+            lambda text, **_kw: toast_messages.append(text),
+        )
+        win._last_error_report = "Sample error report"
+        win.copy_error_action.setEnabled(True)
+        win.copy_error_action.trigger()
+        assert QApplication.clipboard().text() == "Sample error report"
+        assert "Error report copied to clipboard" in toast_messages
+    finally:
+        win.close()
+        win.deleteLater()
+
+
