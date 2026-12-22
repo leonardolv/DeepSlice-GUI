@@ -11289,7 +11289,7 @@ class DeepSliceMainWindow(QMainWindow):
         self.output_basename_edit.setObjectName("outputBasenameEdit")
         self.output_basename_edit.setAccessibleName("Export Base Filename")
 
-        self.output_basename_edit.setToolTip("Base filename prefix for exported files")
+        self.output_basename_edit.setToolTip("Plain base filename for a new export; existing output files are not replaced")
 
         self.output_format_combo = QComboBox()
         self.output_format_combo.setObjectName("outputFormatCombo")
@@ -11589,7 +11589,8 @@ class DeepSliceMainWindow(QMainWindow):
 
             "3) Legacy XML is provided for older workflows.\n"
 
-            "4) Load Session can re-open previous QuickNII JSON/XML for re-curation."
+            "4) Load Session can re-open previous QuickNII JSON/XML for re-curation.\n"
+            "5) Use a new base filename or directory; existing results are not overwritten."
 
         )
 
@@ -18324,26 +18325,57 @@ class DeepSliceMainWindow(QMainWindow):
 
 
     def _is_output_dir_writable(self, output_dir: str) -> bool:
+        # A fixed probe filename can destroy an unrelated existing file.
+        import tempfile
 
         try:
-
             os.makedirs(output_dir, exist_ok=True)
-
-            probe = os.path.join(output_dir, ".deepslice_write_test")
-
-            with open(probe, "w", encoding="utf-8") as handle:
-
-                handle.write("ok")
-
-            os.remove(probe)
-
+            with tempfile.NamedTemporaryFile(
+                dir=output_dir, prefix=".deepslice_write_test_", delete=True
+            ) as handle:
+                handle.write(b"ok")
+                handle.flush()
             return True
-
-        except Exception:
-
+        except (OSError, ValueError, TypeError):
             return False
 
+    def _new_export_destination(self, output_dir, base_name, suffixes, title):
+        """Check the GUI destination without touching existing files."""
+        from pathlib import PureWindowsPath
 
+        invalid = (
+            not base_name
+            or base_name in (".", "..")
+            or base_name.endswith((".", " "))
+            or any(ord(char) < 32 or char in '<>:"/\\|?*' for char in base_name)
+            or PureWindowsPath(base_name).is_reserved()
+        )
+        if invalid:
+            self._actionable_warning(
+                title=title,
+                message="Base Filename must be a plain, portable filename, not a path. "
+                        "Use a different name without slashes or reserved characters.",
+                actions=[("Edit Base Filename", self.output_basename_edit.setFocus)],
+            )
+            return False
+        existing = [
+            os.path.join(output_dir, base_name + suffix)
+            for suffix in suffixes
+            if os.path.lexists(os.path.join(output_dir, base_name + suffix))
+        ]
+        if existing:
+            self._actionable_warning(
+                title=title,
+                message="These output files already exist and were not changed:\n"
+                        + "\n".join(existing)
+                        + "\n\nChoose a new Base Filename or Output Directory.",
+                actions=[
+                    ("Edit Base Filename", self.output_basename_edit.setFocus),
+                    ("Choose Different Directory...", self._browse_output_directory),
+                ],
+            )
+            return False
+        return True
 
     def _update_export_size_estimate(self, index: int):
 
@@ -18562,6 +18594,12 @@ class DeepSliceMainWindow(QMainWindow):
 
 
 
+        output_format = "json" if self.output_format_combo.currentIndex() == 0 else "xml"
+        # CSV is shared by both primary formats; avoid stale sibling formats too.
+        output_suffixes = (".csv", ".json", ".xml")
+        if not self._new_export_destination(output_dir, base_name, output_suffixes, "Export"):
+            return
+
         if not self._is_output_dir_writable(output_dir):
 
             self._actionable_warning(
@@ -18624,9 +18662,9 @@ class DeepSliceMainWindow(QMainWindow):
 
         base_path = os.path.join(output_dir, base_name)
 
-        output_format = "json" if self.output_format_combo.currentIndex() == 0 else "xml"
-
-
+        # Recheck after the quality dialog, before calling the existing writer.
+        if not self._new_export_destination(output_dir, base_name, output_suffixes, "Export"):
+            return
 
         try:
 
@@ -18714,6 +18752,9 @@ class DeepSliceMainWindow(QMainWindow):
 
             )
 
+            return
+
+        if not self._new_export_destination(output_dir, base_name, ("_report.pdf",), "Report"):
             return
 
         if not self._is_output_dir_writable(output_dir):
