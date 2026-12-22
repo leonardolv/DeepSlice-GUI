@@ -89,6 +89,19 @@ def run_smoke():
                     np.testing.assert_allclose(parsed[columns], expected[columns], rtol=1e-6, atol=1e-6)
                     assert parsed["nr"].astype(int).tolist() == [1, 2, 3]
                     print("Verified GUI export:", suffix, "and CSV, 3 aligned sections", flush=True)
+                    previous = {p: p.read_bytes() for p in (base.with_suffix(".csv"), data_path)}
+                    # Attempt the same export via the actual button again;
+                    # inspect its headless warning while keeping both files.
+                    warnings = []
+                    original_warning = window._actionable_warning
+                    window._actionable_warning = lambda *a, **k: warnings.append(k.get("message", ""))
+                    try:
+                        window.export_button.click()
+                    finally:
+                        window._actionable_warning = original_warning
+                    assert warnings and "already exist" in warnings[-1]
+                    assert all(p.read_bytes() == before for p, before in previous.items())
+                    print("Verified existing pair preserved:", suffix, flush=True)
                 QApplication.processEvents()
                 capture_screen(window, "02-synthetic-export-offscreen.png")
                 result["finished"] = True

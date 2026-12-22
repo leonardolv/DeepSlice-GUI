@@ -10,6 +10,9 @@
 
 ## Completed
 
+### GUI-20261222-export-destination - safe export preflight
+- Base 7fe6e0ce; Dot. Prediction export refuses existing CSV/JSON/XML siblings and PDF report refuses existing report; plain portable base names only. Check repeated after quality confirmation. Unique temporary write probe keeps unrelated files. No output format or calculation changes. Local full suite 668 passed, 9 skipped (TensorFlow unavailable), plus separately verified late-collision test. Windows installed smoke exercises real repeat export; remote CI pending. No claim of concurrent-writer transactional protection. Draft only.
+
 ### Task GUI-20261222-DS1: The Add images table showed section numbers beside the wrong files
 - **Completed**: 2026-12-22 00:45 UTC
 - **Owner**: Claude (branch `claude/bold-cray-hka2gn`, base `1cf0200`, PR open, not merged)

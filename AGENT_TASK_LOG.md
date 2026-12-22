@@ -18,6 +18,8 @@ here.
 
 ## Completed
 
+- 2026-12-22 UTC | Dot | GUI-20261222-export-destination | base 7fe6e0ce | Implementation and local validation complete (668 passed, 9 skipped; late collision separately passed). Exact remote CI pending; see GUI log.
+
 ### 2026-11-07 UTC - set_global_seed no longer swallows TensorFlow/Keras seeding failures
 Status: **done** (Claude)
 - Root cause: `training_utils.set_global_seed` wrapped both TF seeding calls in bare `except Exception: pass`, so a failure to seed (not just TF being absent) silently produced non-reproducible training while the function still returned the seed.
