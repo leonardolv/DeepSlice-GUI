@@ -109,6 +109,7 @@ from PySide6.QtWidgets import (
     QGroupBox,
 
     QHBoxLayout,
+    QHeaderView,
 
     QLabel,
 
@@ -7598,7 +7599,6 @@ class DeepSliceMainWindow(QMainWindow):
 
         options_layout.addLayout(orientation_row)
 
-        left_layout.addWidget(options_group)
 
 
 
@@ -7626,9 +7626,10 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.ingestion_warning_label.setObjectName("WarningText")
 
-        left_layout.addWidget(self.slice_count_label)
-
-        left_layout.addWidget(self.file_size_summary_label)
+        counts_row = QHBoxLayout()
+        counts_row.addWidget(self.slice_count_label)
+        counts_row.addWidget(self.file_size_summary_label, stretch=1)
+        left_layout.addLayout(counts_row)
 
         left_layout.addWidget(self.ingestion_summary_banner)
 
@@ -7643,15 +7644,24 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.index_table.setHorizontalHeaderLabels(["Filename", "Detected Index", "Status"])
 
-        self.index_table.horizontalHeader().setStretchLastSection(True)
+        # The section number sits at the end of the name, so shorten long names in the middle
+        self.index_table.setTextElideMode(Qt.ElideMiddle)
+        self.index_table.setWordWrap(False)
+        index_header = self.index_table.horizontalHeader()
+        index_header.setSectionResizeMode(0, QHeaderView.Stretch)
+        index_header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        index_header.setSectionResizeMode(2, QHeaderView.ResizeToContents)
 
         self.index_table.setSelectionBehavior(QAbstractItemView.SelectRows)
 
         self.index_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
 
+        self.index_table.sortByColumn(1, Qt.AscendingOrder)
         self.index_table.setSortingEnabled(True)
 
+        self.index_table.setMinimumHeight(150)
         left_layout.addWidget(self.index_table, stretch=1)
+        left_layout.addWidget(options_group)
 
 
 
@@ -7665,7 +7675,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         thumbnail_header = QHBoxLayout()
 
-        thumbnail_header.addWidget(QLabel("Thumbnail Grid (cached previews)"))
+        thumbnail_header.addWidget(QLabel("Thumbnails"))
 
 
 
@@ -7702,7 +7712,8 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.thumbnail_filter_edit.setPlaceholderText("Filter by filename...")
 
-        self.thumbnail_filter_edit.setFixedWidth(200)
+        self.thumbnail_filter_edit.setMinimumWidth(110)
+        self.thumbnail_filter_edit.setMaximumWidth(200)
 
         self.thumbnail_filter_edit.textChanged.connect(self._filter_thumbnails)
 
@@ -12714,6 +12725,20 @@ class DeepSliceMainWindow(QMainWindow):
 
 
 
+    @staticmethod
+    def _format_index_ranges(indices: List[int], total: int, max_ranges: int = 6) -> str:
+        """Write section numbers as short ranges, for example "2-5, 7, 9-12"."""
+        ranges: List[List[int]] = []
+        for value in sorted(int(x) for x in indices):
+            if ranges and value == ranges[-1][1] + 1:
+                ranges[-1][1] = value
+            else:
+                ranges.append([value, value])
+        shown = ranges[:max_ranges]
+        text = ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in shown)
+        listed = sum(b - a + 1 for a, b in shown)
+        return text if listed >= total else f"{text} and {total - listed} more"
+
     def _refresh_ingestion_views(self):
 
         total_files = len(self.state.image_paths)
@@ -12800,9 +12825,8 @@ class DeepSliceMainWindow(QMainWindow):
 
                 warnings.append(
 
-                    "Missing indices: "
-
-                    + ", ".join([str(x) for x in index_report["missing_indices"][:20]])
+                    f"Missing indices ({missing_count}): "
+                    + self._format_index_ranges(index_report["missing_indices"], missing_count)
 
                 )
 
@@ -12814,6 +12838,9 @@ class DeepSliceMainWindow(QMainWindow):
 
         valid_index_count = 0
 
+        # Filling a table while it sorts moves rows between two setItem calls, so a section number ended up
+        # next to another file.
+        self.index_table.setSortingEnabled(False)
         self.index_table.setRowCount(len(index_report["rows"]))
 
         warning_icon = self.style().standardIcon(QStyle.SP_MessageBoxWarning)
@@ -12829,8 +12856,12 @@ class DeepSliceMainWindow(QMainWindow):
 
 
             filename_item = QTableWidgetItem(row["filename"])
+            filename_item.setToolTip(row["filename"])
 
-            index_item = QTableWidgetItem(str(row["detected_index"]))
+            index_item = QTableWidgetItem()
+            detected = str(row["detected_index"])
+            # Stored as a number so that sorting gives 2, 10, 33 instead of 10, 2, 33
+            index_item.setData(Qt.DisplayRole, int(detected) if detected.isdigit() else detected)
 
             status_item = QTableWidgetItem(status)
 
@@ -12865,6 +12896,7 @@ class DeepSliceMainWindow(QMainWindow):
             self.index_table.setItem(row_idx, 1, index_item)
 
             self.index_table.setItem(row_idx, 2, status_item)
+        self.index_table.setSortingEnabled(True)
 
 
 
@@ -12956,6 +12988,7 @@ class DeepSliceMainWindow(QMainWindow):
 
 
 
+        previously_selected = [it.data(Qt.UserRole) for it in self.thumbnail_list.selectedItems()]
         self.thumbnail_list.clear()
 
         if len(entries) > 40:
@@ -13067,8 +13100,14 @@ class DeepSliceMainWindow(QMainWindow):
 
 
         if self.thumbnail_list.count() == 0:
-
             self.ingestion_preview.clear_with_text("No images loaded\nDrag your brain slice images here")
+        else:
+            # Rebuilding the list clears its selection: show the same image again, or the first one after loading
+            items = [self.thumbnail_list.item(i) for i in range(self.thumbnail_list.count())]
+            shown = next((it for it in items if it.data(Qt.UserRole) in previously_selected), None)
+            if shown is None:
+                shown = next((it for it in items if not it.isHidden()), items[0])
+            self.thumbnail_list.setCurrentItem(shown)
 
 
 

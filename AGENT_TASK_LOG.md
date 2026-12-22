@@ -17,6 +17,8 @@ here.
 ## In Progress
 
 ## Completed
+
+### 2026-12-22T00:45Z - GUI-20261222-DS1 (Claude): Add images table no longer mixes up section numbers. Details in GUI_UX_TASK_LOG.md. PR open, not merged.
 - 2026-12-21 UTC (Claude): GUI-20261221-DS1, unsaved-work guard, QuickNII review unlock and top-bar wrapping - see `GUI_UX_TASK_LOG.md`.
 
 ### 2026-12-21 UTC - QUINT JSON/QuickNII XML readers crashed on null or malformed anchoring and on empty files

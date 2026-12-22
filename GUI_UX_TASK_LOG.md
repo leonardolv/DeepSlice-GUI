@@ -10,6 +10,18 @@
 
 ## Completed
 
+### Task GUI-20261222-DS1: The Add images table showed section numbers beside the wrong files
+- **Completed**: 2026-12-22 00:45 UTC
+- **Owner**: Claude (branch `claude/bold-cray-hka2gn`, base `1cf0200`, PR open, not merged)
+- **Affected user**: anyone loading images who follows step 1 and checks the Detected Index column
+- **Problem / Root Cause**:
+  - The table was filled while its sorting was active, so Qt moved rows between two `setItem` calls. Loading s010, s002 and s033 showed 33 beside `m_s002.png` and nothing beside `m_s033.png`. The alignment itself uses `state`, not the table, so exported results were not affected.
+  - Numbers were sorted as text (1, 10, 2).
+  - After loading, the preview still said "No images loaded". At 1280 x 650 the table was below the fold and the page scrolled sideways.
+- **Solution & Code Changes**: `DeepSlice/gui/main_window.py`: sorting is off while the table is filled, numbers sort as numbers, first sort is by section number; the first image is previewed and a chosen image stays chosen; the table is above the filename options, long names are shortened in the middle, missing sections are written as ranges. `docs/DeepSlice-Tutorial.html`, `docs/gui_help.html`.
+- **Test Results**: new `tests/test_add_images_page.py` clicks the real column titles: 8 of 8 cases fail on the base, all pass now. Full suite 650 passed, 1 skipped (Linux, offscreen). Screenshots at 1280 x 650 (Light and Dark) and 1600 x 900 inspected. Not checked on Windows or with real sections.
+- **Status**: Completed
+
 ### Task GUI-20261221-DS1: Unsaved work was dropped by Load Session, Recent files and exit; loaded QuickNII files could not be reviewed; top bar filled 40 percent of the window
 - **Completed**: 2026-12-21 20:00 UTC
 - **Owner**: Claude (branch `claude/bold-cray-5tptc0`, base `1173375`, PR open, not merged)
