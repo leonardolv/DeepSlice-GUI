@@ -1412,11 +1412,18 @@ def test_configuration_page_accessibility_properties_and_ergonomics():
         win.set_advanced_options_expanded(False)
         assert win.is_advanced_options_expanded() is False
 
-        assert win.is_ensemble_enabled() is True
+        # Other tests may persist the rat default in QSettings. Exercise the
+        # ensemble helpers with the supported mouse model explicitly selected.
+        win.mouse_radio.setChecked(True)
+        assert win.ensemble_checkbox.isEnabled()
         win.set_ensemble_enabled(False)
         assert win.is_ensemble_enabled() is False
         win.set_ensemble_enabled(True)
         assert win.is_ensemble_enabled() is True
+
+        win.rat_radio.setChecked(True)
+        assert not win.ensemble_checkbox.isEnabled()
+        assert win.is_ensemble_enabled() is False
 
         win.set_quality_gate_enabled(True)
         assert win.is_quality_gate_enabled() is True
@@ -2021,6 +2028,9 @@ def test_top_bar_sidebar_guide_banner_and_status_bar_accessibility_and_ergonomic
         assert "Session:" in win.session_status_text()
         assert "Runs on:" in win.hardware_mode_text()
 
+        # On compact desktop sizes main now auto-collapses the sidebar.
+        # Establish the starting state explicitly before testing the setters.
+        win.set_sidebar_collapsed(False)
         assert win.is_sidebar_collapsed() is False
         win.set_sidebar_collapsed(True)
         assert win.is_sidebar_collapsed() is True

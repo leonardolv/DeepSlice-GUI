@@ -219,6 +219,39 @@ class DeepSliceAppState:
         status = (self._config or {}).get("ensemble_status", {})
         return bool(status.get(species, False))
 
+    def prediction_input_errors(self, *, ensemble: bool, use_secondary_model: bool) -> List[str]:
+        """Read-only preflight for identifiers and inputs used by the GUI.
+
+        The inference generator and QuickNII export use basenames, not full
+        paths. Two different input files with the same basename therefore
+        cannot be safely distinguished during curation or downstream export.
+        """
+        errors: List[str] = []
+        if self.species not in {"mouse", "rat"}:
+            errors.append("Choose a supported species (Mouse or Rat).")
+        elif ensemble and not self.supports_ensemble():
+            errors.append(f"Ensemble prediction is not supported for {self.species}; use a single model.")
+        config = (self._config or {}).get("weight_file_paths", {}).get(self.species, {})
+        secondary = config.get("secondary", {}) or {}
+        if use_secondary_model and str(secondary.get("path", "") or "").strip().lower() in {"", "none"}:
+            errors.append(f"No secondary model is configured for {self.species}.")
+        seen: Dict[str, str] = {}
+        for path in self.image_paths:
+            name = os.path.basename(path)
+            if not os.path.isfile(path):
+                errors.append(f"Input image is missing or is not a file: {path}")
+            elif os.path.splitext(name)[1].lower() not in SUPPORTED_IMAGE_FORMATS:
+                errors.append(f"Unsupported image extension: {name}")
+            key = name.casefold()
+            if key in seen:
+                errors.append(
+                    f"Duplicate image filename: {name}. Rename one before alignment "
+                    f"({seen[key]} and {path})."
+                )
+            else:
+                seen[key] = path
+        return errors
+
     def set_quality_controls(
         self,
         outlier_sigma: float,

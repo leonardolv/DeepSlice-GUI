@@ -40,7 +40,10 @@ setup(
     download_url=f"https://github.com/PolarBean/DeepSlice/archive/refs/tags/{version}.tar.gz",
     keywords=["histology", "brain", "atlas", "alignment"],
     install_requires=[
-        "numpy>=1.24",
+        # TensorFlow 2.13–2.16 has a NumPy 1.x ABI; on Windows the
+        # resolver may otherwise select NumPy 2 and a TF build that imports
+        # unsuccessfully despite passing pip check.
+        "numpy>=1.24,<2",
         "pandas>=1.5",
         "scikit-image>=0.22",
         "scipy>=1.10",

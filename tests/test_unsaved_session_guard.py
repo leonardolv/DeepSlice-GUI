@@ -285,8 +285,13 @@ def _start_blocked_alignment(win, monkeypatch, tmp_path):
     image = tmp_path / "brain_s001.png"
     from PIL import Image
 
+    second_image = tmp_path / "brain_s002.png"
     Image.fromarray(np.full((64, 64), 180, dtype=np.uint8)).save(image)
-    win.state.set_images([str(image)])
+    Image.fromarray(np.full((64, 64), 180, dtype=np.uint8)).save(second_image)
+    win.state.set_images([str(image), str(second_image)])
+    win.enable_section_numbers_checkbox.setChecked(False)
+    errors, _ = win._validate_before_prediction()
+    assert not errors, errors
     win.state.is_dirty = False
     entered, release = threading.Event(), threading.Event()
 

@@ -1957,21 +1957,13 @@ class DeepSliceMainWindow(QMainWindow):
         return False
 
     def select_species(self, species: str) -> bool:
-        """Programmatically select the workflow species ('mouse' or 'rat')."""
+        """Select the workflow species, returning False if the change is blocked."""
         target_sp = str(species).strip().lower()
-        if target_sp == "mouse":
-            if hasattr(self, "mouse_radio"):
-                self.mouse_radio.setChecked(True)
-            if hasattr(self, "state"):
-                self.state.species = "mouse"
-            return True
-        elif target_sp == "rat":
-            if hasattr(self, "rat_radio"):
-                self.rat_radio.setChecked(True)
-            if hasattr(self, "state"):
-                self.state.species = "rat"
-            return True
-        return False
+        if target_sp not in {"mouse", "rat"}:
+            return False
+        radio = self.mouse_radio if target_sp == "mouse" else self.rat_radio
+        radio.setChecked(True)
+        return self.state.species == target_sp
 
     # Ingestion Page property aliases
     @property
@@ -3627,7 +3619,8 @@ class DeepSliceMainWindow(QMainWindow):
 
     def is_sidebar_collapsed(self) -> bool:
         """Return True if the step list sidebar is collapsed."""
-        return self.sidebar_container.width() <= 50
+        # Splitter geometry can be narrow while the navigation is expanded.
+        return self.step_list.isHidden()
 
     def set_sidebar_collapsed(self, collapsed: bool) -> None:
         """Collapse or expand the step list sidebar."""
@@ -4928,7 +4921,7 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _toggle_sidebar(self):
 
-        is_visible = self.step_list.isVisible()
+        is_visible = not self.step_list.isHidden()
 
         self.step_list.setVisible(not is_visible)
 
@@ -6085,7 +6078,11 @@ class DeepSliceMainWindow(QMainWindow):
             self.console_toggle.setChecked(always_console)
 
         # Keep current session stable: only apply species change immediately when no predictions exist.
-        if self.state.predictions is None and selected_species in {"mouse", "rat"}:
+        if (
+            self.state.predictions is None
+            and not self.state.has_partial_prediction_candidate()
+            and selected_species in {"mouse", "rat"}
+        ):
             self.state.set_species(selected_species)
             if hasattr(self, "mouse_radio"):
                 self.mouse_radio.setChecked(selected_species == "mouse")
@@ -8649,11 +8646,14 @@ class DeepSliceMainWindow(QMainWindow):
         self.rat_radio.setAccessibleName("Rat Waxholm Atlas")
         self.rat_radio.setToolTip("Select Rat (Waxholm Rat Atlas) for prediction")
 
-        self.mouse_radio.setChecked(True)
+        # Startup preferences already selected the model in state; show the
+        # corresponding atlas rather than always drawing the mouse radio.
+        self.mouse_radio.setChecked(self.state.species == "mouse")
+        self.rat_radio.setChecked(self.state.species == "rat")
 
-        self.mouse_radio.toggled.connect(self._on_species_changed)
+        self.mouse_radio.toggled.connect(lambda checked: self._on_species_changed() if checked else None)
 
-        self.rat_radio.toggled.connect(self._on_species_changed)
+        self.rat_radio.toggled.connect(lambda checked: self._on_species_changed() if checked else None)
 
 
 
@@ -8847,9 +8847,10 @@ class DeepSliceMainWindow(QMainWindow):
         self.ensemble_checkbox.setAccessibleName("Ensemble Prediction")
         self.ensemble_checkbox.setToolTip("Run multi-model ensemble for higher confidence predictions")
 
-        self.ensemble_checkbox.setChecked(True)
+        self.ensemble_checkbox.setChecked(self.state.supports_ensemble())
+        self.ensemble_checkbox.setEnabled(self.state.supports_ensemble())
 
-        self.ensemble_checkbox.toggled.connect(self._update_processing_estimate)
+        self.ensemble_checkbox.toggled.connect(self._update_run_button_state)
 
         self.ensemble_help_button = QToolButton()
 
@@ -8884,7 +8885,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.secondary_model_checkbox.setChecked(False)
 
-        self.secondary_model_checkbox.toggled.connect(self._update_processing_estimate)
+        self.secondary_model_checkbox.toggled.connect(self._update_run_button_state)
 
         self.secondary_model_checkbox.setToolTip(
 
@@ -13115,7 +13116,40 @@ class DeepSliceMainWindow(QMainWindow):
 
         species = "mouse" if self.mouse_radio.isChecked() else "rat"
 
+        if species != self.state.species and (
+            self.has_predictions or self.state.has_partial_prediction_candidate()
+        ):
+            # Existing anchoring vectors belong to the atlas used to generate
+            # them. Keep the current species and all curation work intact.
+            mouse_blocked = self.mouse_radio.blockSignals(True)
+            rat_blocked = self.rat_radio.blockSignals(True)
+            try:
+                self.mouse_radio.setChecked(self.state.species == "mouse")
+                self.rat_radio.setChecked(self.state.species == "rat")
+            finally:
+                self.mouse_radio.blockSignals(mouse_blocked)
+                self.rat_radio.blockSignals(rat_blocked)
+            self._actionable_warning(
+                title="Alignment belongs to a different atlas",
+                message=(
+                    "The current alignment belongs to the selected species. "
+                    "Save your session or export the current alignment, then "
+                    "start a New Session to align sections against another atlas."
+                ),
+            )
+            return
+
         self.state.set_species(species)
+
+        if hasattr(self, "ensemble_checkbox"):
+            supported = self.state.supports_ensemble()
+            if not supported:
+                self.ensemble_checkbox.setChecked(False)
+            self.ensemble_checkbox.setEnabled(supported)
+            self.ensemble_checkbox.setToolTip(
+                "Run multi-model ensemble for higher confidence predictions" if supported
+                else "Ensemble prediction is not supported for this species. Use a single model."
+            )
 
         self._refresh_atlas_volume_options()
 
@@ -13672,6 +13706,12 @@ class DeepSliceMainWindow(QMainWindow):
 
 
 
+        errors.extend(self.state.prediction_input_errors(
+            ensemble=self.ensemble_checkbox.isChecked(),
+            use_secondary_model=self.secondary_model_checkbox.isChecked(),
+        ))
+
+
         if len(self.state.image_paths) == 0:
 
             errors.append("No images loaded")
@@ -14010,6 +14050,13 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _start_prediction_worker(self):
 
+        # A file or settings can change while the asynchronous quality gate is running.
+        errors, _ = self._validate_before_prediction()
+        if errors:
+            self._update_run_button_state()
+            self._actionable_warning(title="Cannot Run Alignment", message="\n".join(errors), icon=QMessageBox.Warning)
+            return
+
         self.state.section_numbers = self.enable_section_numbers_checkbox.isChecked()
 
         self.state.legacy_section_numbers = self.legacy_parsing_checkbox.isChecked()
@@ -14169,6 +14216,12 @@ class DeepSliceMainWindow(QMainWindow):
             raise RuntimeError("Prediction cancelled by user")
 
 
+
+        errors = self.state.prediction_input_errors(
+            ensemble=options["ensemble"], use_secondary_model=options["use_secondary_model"],
+        )
+        if errors:
+            raise ValueError("\n".join(errors))
 
         return self.state.run_prediction(
 
@@ -18456,7 +18509,7 @@ class DeepSliceMainWindow(QMainWindow):
             self._actionable_warning(
                 title="Export",
                 message="No predictions available to export.",
-                actions=[("Run Prediction", self._start_prediction_worker)],
+                actions=[("Run Prediction", self._run_alignment)],
             )
 
             return
@@ -18634,7 +18687,7 @@ class DeepSliceMainWindow(QMainWindow):
             self._actionable_warning(
                 title="Report",
                 message="No predictions available to generate report.",
-                actions=[("Run Prediction", self._start_prediction_worker)],
+                actions=[("Run Prediction", self._run_alignment)],
             )
 
             return
@@ -18768,7 +18821,7 @@ class DeepSliceMainWindow(QMainWindow):
             self._actionable_warning(
                 title="Report Preview",
                 message="No predictions available to preview report.",
-                actions=[("Run Prediction", self._start_prediction_worker)],
+                actions=[("Run Prediction", self._run_alignment)],
             )
 
             return
@@ -19434,7 +19487,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         if self.state.ensemble is not None:
 
-            self.ensemble_checkbox.setChecked(bool(self.state.ensemble))
+            self.ensemble_checkbox.setChecked(bool(self.state.ensemble) and self.state.supports_ensemble())
 
         self.secondary_model_checkbox.setChecked(bool(self.state.use_secondary_model))
 
