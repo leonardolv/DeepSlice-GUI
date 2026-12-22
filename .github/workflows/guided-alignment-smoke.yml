@@ -47,7 +47,6 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
       CUDA_VISIBLE_DEVICES: '-1'
-      DEEPSLICE_SMOKE_SCREENSHOTS: ${{ runner.temp }}/deepslice-screenshots
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -63,6 +62,8 @@ jobs:
           & $python -m pip check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Launch installed desktop and export synthetic QuickNII alignment
+        env:
+          DEEPSLICE_SMOKE_SCREENSHOTS: ${{ runner.temp }}/deepslice-screenshots
         shell: pwsh
         run: |
           $python = "$env:RUNNER_TEMP\deepslice-smoke\Scripts\python.exe"
