@@ -18,8 +18,6 @@ here.
 
 ## Completed
 
-- 2026-12-22T23:50:00Z | Astra | PKG-20261222-notice-metadata | Align only package license metadata to the checked-in notice and upstream package metadata. Built wheel and sdist; old wheel reported GPL despite carrying MIT text. Corrected artifacts carry identical LICENSE and MIT metadata; all 35 other wheel members unchanged. Owner review required before merge. No publication or mirror changes.
-
 ### 2026-11-07 UTC - set_global_seed no longer swallows TensorFlow/Keras seeding failures
 Status: **done** (Claude)
 - Root cause: `training_utils.set_global_seed` wrapped both TF seeding calls in bare `except Exception: pass`, so a failure to seed (not just TF being absent) silently produced non-reproducible training while the function still returned the seed.
@@ -373,6 +371,8 @@ Status: **done** (Antigravity)
 - `DeepSlice/gui/main_window.py`: Added pointing hand cursor affordances to `species_combo` and `theme_combo` in `_create_preferences_dialog`; refactored `_save_and_apply_preferences(dialog)` and wired `dialog.accepted` signal so settings are safely and uniformly persisted across interactive and headless test invocations.
 - `tests/test_ui_accessibility_and_startup.py`: Expanded `test_preferences_dialog_accessibility_and_reset_to_defaults` to test combobox cursor shapes, headless dialog acceptance, and settings persistence.
 - Validation: Verified headlessly with `python -m pytest tests/test_ui_accessibility_and_startup.py -v` (18 passed in 5.41s, 0 errors).
+
+- 2026-12-22T23:50:00Z | Astra | PKG-20261222-notice-metadata | Align only package license metadata to the checked-in notice and upstream package metadata. Built wheel and sdist; old wheel reported GPL despite carrying MIT text. Corrected artifacts carry identical LICENSE and MIT metadata; all 35 other wheel members unchanged. Owner review required before merge. No publication or mirror changes.
 
 ## Backlog
 
