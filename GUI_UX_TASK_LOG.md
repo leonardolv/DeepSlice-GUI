@@ -10,6 +10,25 @@
 
 ## Completed
 
+### Task: Guard FunctionWorker callbacks against closed/deleted DeepSliceMainWindow and invalidate atlas tokens on close
+- **Completed**: 2026-12-23
+- **Owner**: Antigravity
+- **Problem / Root Cause**:
+  - `FunctionWorker` callbacks in `DeepSlice/gui/main_window.py` (`_release_worker`, `_on_auto_fix_finished`, `_on_auto_fix_error`, `_on_quality_gate_error`, `_on_quality_gate_finished`, `_on_prediction_progress`, `_append_console_log`, `_on_prediction_error`, `_on_prediction_finished`, `_on_atlas_progress`, `_on_atlas_error`, `_on_atlas_ready`, `_on_load_quint_finished`, `_on_load_quint_error`) did not check whether `DeepSliceMainWindow` was closing or C++-deleted (`shiboken6.isValid`).
+  - `_stop_background_tasks()` set `_prediction_cancel_event` and blocked tracked worker signals, but did not mark `self._closing = True` or advance `self._atlas_request_token` to invalidate in-flight atlas preview tasks.
+- **Solution & Code Changes**:
+  - `DeepSlice/gui/main_window.py`:
+    - Added module-level `_is_window_closing_or_deleted(window)` checking `window._closing` and `shiboken6.isValid(window)` (preserving compatibility with non-QObject test stubs).
+    - Added `self._closing = False`, `showEvent()` reset, and updated `_stop_background_tasks()` to set `self._closing = True` and increment `self._atlas_request_token`.
+    - Guarded `_release_worker()` and all `FunctionWorker` finished/error/progress/log slots via `_is_window_closing_or_deleted(self)`.
+  - `tests/test_ui_accessibility_and_startup.py`:
+    - Added `test_worker_callbacks_guarded_and_cancelled_on_close` verifying close refusal preserves workers, close acceptance marks `_closing`, cancels prediction, and increments `_atlas_request_token`, `show()` resets `_closing`, and all callbacks are safe no-ops after `close()` and `deleteLater()`.
+- **Test Results & Verification Evidence** (`QT_QPA_PLATFORM=offscreen`):
+  - `python -m ruff check DeepSlice/gui/main_window.py tests/test_ui_accessibility_and_startup.py --select F821,F822,F823,E9,F63,F7,B023`: `All checks passed!` (0 errors).
+  - `python -m pytest tests/test_ui_accessibility_and_startup.py tests/test_atlas_preview_staleness.py -q --tb=short`: `49 passed, 13 warnings in 34.76s`.
+  - `python -m pytest tests/ -q --tb=short`: `655 passed, 9 skipped, 1 failed` (`tests/test_add_images_page.py::test_page_fits_a_laptop_and_shows_the_table` fails identically with `assert 418 == 0` on `origin/main` `7fe6e0c` under Windows offscreen).
+- **Status**: Completed
+
 ### Task GUI-20261222-DS1: The Add images table showed section numbers beside the wrong files
 - **Completed**: 2026-12-22 00:45 UTC
 - **Owner**: Claude (branch `claude/bold-cray-hka2gn`, base `1cf0200`, PR open, not merged)

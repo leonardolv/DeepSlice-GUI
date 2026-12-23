@@ -1522,6 +1522,20 @@ def _build_startup_splash(app_icon: QIcon) -> Tuple[QSplashScreen, QLabel, QProg
 
 
 
+def _is_window_closing_or_deleted(window) -> bool:
+    if bool(getattr(window, "_closing", False)):
+        return True
+    try:
+        import shiboken6
+        from PySide6.QtCore import QObject
+
+        if isinstance(window, QObject) and not shiboken6.isValid(window):
+            return True
+    except Exception:
+        pass
+    return False
+
+
 class DeepSliceMainWindow(QMainWindow):
 
     STEP_LABELS = [
@@ -1685,6 +1699,8 @@ class DeepSliceMainWindow(QMainWindow):
         self._anchor_depth_targets: Dict[int, float] = {}
 
         self._window_title_base = "DeepSlice Desktop"
+
+        self._closing = False
 
 
 
@@ -3866,11 +3882,23 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _release_worker(self, worker: FunctionWorker):
 
-        self.active_workers.pop(id(worker), None)
+        if hasattr(self, "active_workers"):
 
-        if len(self.active_workers) == 0:
+            self.active_workers.pop(id(worker), None)
 
-            self._set_global_busy(False)
+        if _is_window_closing_or_deleted(self):
+
+            return
+
+        try:
+
+            if len(self.active_workers) == 0:
+
+                self._set_global_busy(False)
+
+        except RuntimeError:
+
+            pass
 
 
 
@@ -6797,9 +6825,18 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _stop_background_tasks(self) -> None:
         """Ask a running alignment to stop and drop results nobody can see any more."""
-        self._prediction_cancel_event.set()
+        self._closing = True
+        cancel_event = getattr(self, "_prediction_cancel_event", None)
+        if cancel_event is not None:
+            cancel_event.set()
+        if hasattr(self, "_atlas_request_token"):
+            self._atlas_request_token += 1
         for worker in list(self.active_workers.values()):
             worker.signals.blockSignals(True)
+
+    def showEvent(self, event):
+        self._closing = False
+        super().showEvent(event)
 
     def closeEvent(self, event):
 
@@ -7005,6 +7042,10 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _on_auto_fix_finished(self, result: dict):
 
+        if _is_window_closing_or_deleted(self):
+
+            return
+
         analysis = result.get("analysis", {}) or {}
 
         self.auto_fix_button.setEnabled(bool(analysis.get("auto_fix_available", False)))
@@ -7052,6 +7093,10 @@ class DeepSliceMainWindow(QMainWindow):
 
 
     def _on_auto_fix_error(self, error_text: str):
+
+        if _is_window_closing_or_deleted(self):
+
+            return
 
         self.auto_fix_button.setEnabled(bool(self._last_error_analysis and self._last_error_analysis.get("auto_fix_available", False)))
 
@@ -13994,6 +14039,10 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _on_quality_gate_error(self, error_text: str):
 
+        if _is_window_closing_or_deleted(self):
+
+            return
+
         self.run_alignment_button.setEnabled(True)
 
         self.run_alignment_button.setText("Run Alignment")
@@ -14022,6 +14071,10 @@ class DeepSliceMainWindow(QMainWindow):
 
 
     def _on_quality_gate_finished(self, quality_report: dict):
+
+        if _is_window_closing_or_deleted(self):
+
+            return
 
         self.run_alignment_button.setEnabled(True)
 
@@ -14247,6 +14300,10 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _on_prediction_progress(self, completed: int, total: int, phase: str):
 
+        if _is_window_closing_or_deleted(self):
+
+            return
+
         self._prediction_completed = max(0, int(completed))
 
         self._prediction_total = max(1, int(total))
@@ -14436,6 +14493,10 @@ class DeepSliceMainWindow(QMainWindow):
 
 
     def _append_console_log(self, message: str):
+
+        if _is_window_closing_or_deleted(self):
+
+            return
 
         timestamp = datetime.now().strftime("%H:%M:%S")
 
@@ -14697,6 +14758,10 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _on_prediction_error(self, error_text: str):
 
+        if _is_window_closing_or_deleted(self):
+
+            return
+
         self._stop_prediction_activity()
 
         self._prediction_cancel_event.clear()
@@ -14800,6 +14865,10 @@ class DeepSliceMainWindow(QMainWindow):
 
 
     def _on_prediction_finished(self, result: dict):
+
+        if _is_window_closing_or_deleted(self):
+
+            return
 
         self._stop_prediction_activity()
 
@@ -16661,6 +16730,10 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _on_atlas_progress(self, completed: int, total: int, phase: str, request_token: Optional[int] = None):
 
+        if _is_window_closing_or_deleted(self):
+
+            return
+
         # A superseded request (the user already scrubbed to a different row)
 
         # ticking in late must not overwrite the label the current, still
@@ -16693,6 +16766,10 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _on_atlas_error(self, error_text: str, request_token: Optional[int] = None):
 
+        if _is_window_closing_or_deleted(self):
+
+            return
+
         # Same staleness guard as `_on_atlas_ready`/`_on_atlas_progress`: a
 
         # superseded request's failure (e.g. a transient download error on a
@@ -16718,6 +16795,10 @@ class DeepSliceMainWindow(QMainWindow):
 
 
     def _on_atlas_ready(self, result: dict):
+
+        if _is_window_closing_or_deleted(self):
+
+            return
 
         if result.get("request_token") != self._atlas_request_token:
 
@@ -19393,6 +19474,10 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _on_load_quint_finished(self, result: dict, filename: str = None):
 
+        if _is_window_closing_or_deleted(self):
+
+            return
+
         self._set_session_io_busy(False)
 
         self.state.is_dirty = False
@@ -19452,6 +19537,10 @@ class DeepSliceMainWindow(QMainWindow):
 
 
     def _on_load_quint_error(self, error_text: str):
+
+        if _is_window_closing_or_deleted(self):
+
+            return
 
         self._set_session_io_busy(False)
 
