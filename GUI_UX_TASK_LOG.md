@@ -10,6 +10,24 @@
 
 ## Completed
 
+### Task: Fit Add Images page within 1280x650 laptop viewport without horizontal overflow (2026-12-23T22:28:00Z)
+- **Completed**: 2026-12-23
+- **Owner**: Antigravity
+- **Problem / Root Cause**:
+  - `tests/test_add_images_page.py::test_page_fits_a_laptop_and_shows_the_table` failed under Windows offscreen Qt (`assert 418 == 0`) because `DeepSliceMainWindow._build_ingestion_page()` forced `minimumSizeHint().width() == 1319` inside a 901 px `PageScroll` viewport.
+  - Long single-line option labels (`enableSectionNumbersCheck` at 646 px, `legacyParsingCheck` at 685 px), wide content-sized combo boxes (`orientationCombo` at 342 px, `thumbnailSortCombo` at 290 px), non-wrapping `DropTitle`, and keeping `thumbnailSortCombo` + `thumbnailFilterEdit` on one narrow header row pushed both splitter panes wider than 1280 px.
+  - Vertically, stacking `DropArea`'s `[ ]` icon above a wrapped title plus an always-visible empty `ingestion_warning_label` consumed excess height above `index_table`.
+- **Solution & Code Changes**:
+  - `DeepSlice/gui/main_window.py`:
+    - Imported `QSizePolicy`.
+    - Updated `DropArea.__init__()` to place `icon_label` and `title_label` on a horizontal row, enable word wrap on `title_label`, tighten padding/spacing, and set minimum height to 60 px while preserving `DropTitle` / `DropSubtitle` text and accessible metadata.
+    - Updated `_build_ingestion_page()`: shortened checkbox labels to `"Read section numbers (_s012)"` and `"Use last 3 digits (legacy)"` with full explanatory tooltips; configured `orientation_combo` and `thumbnail_sort_combo` with `QComboBox.AdjustToMinimumContentsLengthWithIcon`, `minimumContentsLength(8)`, and expanding horizontal size policy; placed `thumbnail_filter_edit` (`minimumWidth(90)`) on its own row below `thumbnail_header`; tightened `left_layout` / page margins; and hid `ingestion_warning_label` when empty (toggled in `_refresh_ingestion_views()`).
+- **Test Results & Verification Evidence** (`QT_QPA_PLATFORM=offscreen`):
+  - `python -m ruff check DeepSlice/gui/main_window.py --select F821,F822,F823,E9,F63,F7,B023,F811`: `All checks passed!`.
+  - `python -u -m pytest tests/test_add_images_page.py tests/test_top_bar_min_width.py -v --tb=short`: `12 passed in 9.26s`.
+  - `python -u -m pytest tests/ -q --tb=short --timeout=120`: `656 passed, 9 skipped, 20 warnings in 78.77s`.
+- **Status**: Completed
+
 ### Task: Guard FunctionWorker callbacks against closed/deleted DeepSliceMainWindow and invalidate atlas tokens on close
 - **Completed**: 2026-12-23
 - **Owner**: Antigravity

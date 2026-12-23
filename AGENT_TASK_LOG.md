@@ -18,6 +18,11 @@ here.
 
 ## Completed
 
+### 2026-12-23T22:28:00Z - Fit Add Images ingestion page to 1280x650 viewport without horizontal overflow (Antigravity)
+- **Problem**: `test_page_fits_a_laptop_and_shows_the_table` failed under Windows offscreen Qt (`418 == 0`) because wide ingestion checkboxes, content-sized combos, and thumbnail header controls forced the splitter wider than 1280 px.
+- **Changes**: Updated `DropArea` and `_build_ingestion_page()` in `DeepSlice/gui/main_window.py` (inline drop icon + wrapped title, concise checkbox text with full tooltips, `AdjustToMinimumContentsLengthWithIcon` on orientation/sort combos, dedicated filter row below `Thumbnails`, and hiding empty `ingestion_warning_label`). See `GUI_UX_TASK_LOG.md`.
+- **Validation**: `ruff` (`F821,F822,F823,E9,F63,F7,B023,F811`) passed; `pytest tests/test_add_images_page.py tests/test_top_bar_min_width.py` -> `12 passed`; full `pytest tests/` -> `656 passed, 9 skipped`.
+
 ### 2026-11-07 UTC - set_global_seed no longer swallows TensorFlow/Keras seeding failures
 Status: **done** (Claude)
 - Root cause: `training_utils.set_global_seed` wrapped both TF seeding calls in bare `except Exception: pass`, so a failure to seed (not just TF being absent) silently produced non-reproducible training while the function still returned the seed.
