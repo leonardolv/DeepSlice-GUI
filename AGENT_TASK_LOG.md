@@ -375,3 +375,7 @@ Status: **done** (Antigravity)
 ## Backlog
 
 - ~~`space_according_to_index` / `enforce_section_ordering` with unaligned sections~~ done 2026-12-18.
+
+## Pending draft review
+
+- 2026-12-22 23:58 UTC - Atlas previews check for the optional NIfTI reader before fetching a volume. Preserve the existing loader and cache; cover local NIfTI slices and offline session guards.
