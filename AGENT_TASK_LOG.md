@@ -377,6 +377,8 @@ Status: **done** (Antigravity)
 - `tests/test_ui_accessibility_and_startup.py`: Expanded `test_preferences_dialog_accessibility_and_reset_to_defaults` to test combobox cursor shapes, headless dialog acceptance, and settings persistence.
 - Validation: Verified headlessly with `python -m pytest tests/test_ui_accessibility_and_startup.py -v` (18 passed in 5.41s, 0 errors).
 
+- 2026-12-22T23:50:00Z | Astra | PKG-20261222-notice-metadata | Align only package license metadata to the checked-in notice and upstream package metadata. Built wheel and sdist; old wheel reported GPL despite carrying MIT text. Corrected artifacts carry identical LICENSE and MIT metadata; all 35 other wheel members unchanged. Owner review required before merge. No publication or mirror changes.
+
 ## Backlog
 
 - ~~`space_according_to_index` / `enforce_section_ordering` with unaligned sections~~ done 2026-12-18.
