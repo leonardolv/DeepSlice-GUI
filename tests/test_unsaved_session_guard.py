@@ -2,6 +2,7 @@
 import json
 import os
 import threading
+from unittest.mock import Mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -72,6 +73,12 @@ def prompts(monkeypatch):
 @pytest.fixture()
 def window(app, prompts, monkeypatch, tmp_path):
     settings = QSettings(str(tmp_path / "settings.ini"), QSettings.IniFormat)
+    # These are session tests, not atlas rendering tests. Block the I/O
+    # boundary too, so another preview path cannot silently fetch a volume.
+    fetch = Mock(side_effect=AssertionError("Session tests must not fetch atlas volumes"))
+    monkeypatch.setattr(mw.metadata_loader, "get_data_path", fetch)
+    monkeypatch.setattr(mw.DeepSliceMainWindow, "_update_prediction_atlas_view",
+                        lambda *args, **kwargs: None)
     win = mw.DeepSliceMainWindow()
     win._settings = settings
     # The atlas volume is a network download that these tests do not need.
@@ -85,6 +92,7 @@ def window(app, prompts, monkeypatch, tmp_path):
     win.state.is_dirty = False
     win.close()
     win.deleteLater()
+    fetch.assert_not_called()
 
 
 def _load_curation(win):
