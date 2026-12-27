@@ -133,6 +133,8 @@ from PySide6.QtWidgets import (
 
     QRadioButton,
 
+    QSizePolicy,
+
     QSplashScreen,
 
     QSlider,
@@ -256,15 +258,15 @@ class DropArea(QFrame):
 
         self.setToolTip("Drag and drop images (JPG, PNG, TIFF) or folders here to ingest them")
 
-        self.setMinimumHeight(80)
+        self.setMinimumHeight(60)
 
 
 
         layout = QVBoxLayout(self)
 
-        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setContentsMargins(10, 6, 10, 6)
 
-        layout.setSpacing(4)
+        layout.setSpacing(2)
 
 
 
@@ -280,6 +282,8 @@ class DropArea(QFrame):
 
         self.title_label.setObjectName("DropTitle")
 
+        self.title_label.setWordWrap(True)
+
         self.subtitle_label = QLabel("Supports JPG, PNG, TIFF. Folder drops recurse into subfolders.")
 
         self.subtitle_label.setWordWrap(True)
@@ -288,9 +292,15 @@ class DropArea(QFrame):
 
 
 
-        layout.addWidget(self.icon_label)
+        title_row = QHBoxLayout()
 
-        layout.addWidget(self.title_label)
+        title_row.setSpacing(8)
+
+        title_row.addWidget(self.icon_label)
+
+        title_row.addWidget(self.title_label, stretch=1)
+
+        layout.addLayout(title_row)
 
         layout.addWidget(self.subtitle_label)
 
@@ -1522,6 +1532,20 @@ def _build_startup_splash(app_icon: QIcon) -> Tuple[QSplashScreen, QLabel, QProg
 
 
 
+def _is_window_closing_or_deleted(window) -> bool:
+    if bool(getattr(window, "_closing", False)):
+        return True
+    try:
+        import shiboken6
+        from PySide6.QtCore import QObject
+
+        if isinstance(window, QObject) and not shiboken6.isValid(window):
+            return True
+    except Exception:
+        pass
+    return False
+
+
 class DeepSliceMainWindow(QMainWindow):
 
     STEP_LABELS = [
@@ -1685,6 +1709,8 @@ class DeepSliceMainWindow(QMainWindow):
         self._anchor_depth_targets: Dict[int, float] = {}
 
         self._window_title_base = "DeepSlice Desktop"
+
+        self._closing = False
 
 
 
@@ -3866,11 +3892,23 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _release_worker(self, worker: FunctionWorker):
 
-        self.active_workers.pop(id(worker), None)
+        if hasattr(self, "active_workers"):
 
-        if len(self.active_workers) == 0:
+            self.active_workers.pop(id(worker), None)
 
-            self._set_global_busy(False)
+        if _is_window_closing_or_deleted(self):
+
+            return
+
+        try:
+
+            if len(self.active_workers) == 0:
+
+                self._set_global_busy(False)
+
+        except RuntimeError:
+
+            pass
 
 
 
@@ -6797,9 +6835,18 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _stop_background_tasks(self) -> None:
         """Ask a running alignment to stop and drop results nobody can see any more."""
-        self._prediction_cancel_event.set()
+        self._closing = True
+        cancel_event = getattr(self, "_prediction_cancel_event", None)
+        if cancel_event is not None:
+            cancel_event.set()
+        if hasattr(self, "_atlas_request_token"):
+            self._atlas_request_token += 1
         for worker in list(self.active_workers.values()):
             worker.signals.blockSignals(True)
+
+    def showEvent(self, event):
+        self._closing = False
+        super().showEvent(event)
 
     def closeEvent(self, event):
 
@@ -7005,6 +7052,10 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _on_auto_fix_finished(self, result: dict):
 
+        if _is_window_closing_or_deleted(self):
+
+            return
+
         analysis = result.get("analysis", {}) or {}
 
         self.auto_fix_button.setEnabled(bool(analysis.get("auto_fix_available", False)))
@@ -7052,6 +7103,10 @@ class DeepSliceMainWindow(QMainWindow):
 
 
     def _on_auto_fix_error(self, error_text: str):
+
+        if _is_window_closing_or_deleted(self):
+
+            return
 
         self.auto_fix_button.setEnabled(bool(self._last_error_analysis and self._last_error_analysis.get("auto_fix_available", False)))
 
@@ -7438,7 +7493,9 @@ class DeepSliceMainWindow(QMainWindow):
 
         left_layout = QVBoxLayout(left)
 
-        left_layout.setSpacing(8)
+        left_layout.setContentsMargins(6, 4, 6, 4)
+
+        left_layout.setSpacing(6)
 
 
 
@@ -7502,10 +7559,14 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.enable_section_numbers_checkbox = QCheckBox(
 
-            "Read section numbers from filenames (e.g. _s012)"
+            "Read section numbers (_s012)"
 
         )
         self.enable_section_numbers_checkbox.setObjectName("enableSectionNumbersCheck")
+
+        self.enable_section_numbers_checkbox.setToolTip(
+            "Read section numbers from filenames (e.g. _s012)"
+        )
 
         self.enable_section_numbers_checkbox.setCursor(Qt.PointingHandCursor)
 
@@ -7538,10 +7599,14 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.legacy_parsing_checkbox = QCheckBox(
 
-            "Older naming: use the last 3 digits of the filename"
+            "Use last 3 digits (legacy)"
 
         )
         self.legacy_parsing_checkbox.setObjectName("legacyParsingCheck")
+
+        self.legacy_parsing_checkbox.setToolTip(
+            "Older naming: use the last 3 digits of the filename"
+        )
 
         self.legacy_parsing_checkbox.setCursor(Qt.PointingHandCursor)
 
@@ -7554,6 +7619,11 @@ class DeepSliceMainWindow(QMainWindow):
         self.orientation_combo.setCursor(Qt.PointingHandCursor)
 
         self.orientation_combo.setAccessibleName("Anatomical Orientation")
+        self.orientation_combo.setSizeAdjustPolicy(
+            QComboBox.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.orientation_combo.setMinimumContentsLength(8)
+        self.orientation_combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
         self.orientation_combo.addItems(
 
@@ -7623,6 +7693,8 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.ingestion_warning_label.setObjectName("WarningText")
 
+        self.ingestion_warning_label.setVisible(False)
+
         counts_row = QHBoxLayout()
         counts_row.addWidget(self.slice_count_label)
         counts_row.addWidget(self.file_size_summary_label, stretch=1)
@@ -7681,6 +7753,11 @@ class DeepSliceMainWindow(QMainWindow):
         self.thumbnail_sort_combo.setCursor(Qt.PointingHandCursor)
 
         self.thumbnail_sort_combo.setAccessibleName("Thumbnail Sort Order")
+        self.thumbnail_sort_combo.setSizeAdjustPolicy(
+            QComboBox.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.thumbnail_sort_combo.setMinimumContentsLength(8)
+        self.thumbnail_sort_combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
         self.thumbnail_sort_combo.addItems(
 
@@ -7698,7 +7775,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.thumbnail_sort_combo.currentIndexChanged.connect(self._refresh_ingestion_views)
 
-        thumbnail_header.addWidget(self.thumbnail_sort_combo)
+        thumbnail_header.addWidget(self.thumbnail_sort_combo, stretch=1)
 
 
 
@@ -7709,16 +7786,14 @@ class DeepSliceMainWindow(QMainWindow):
 
         self.thumbnail_filter_edit.setPlaceholderText("Filter by filename...")
 
-        self.thumbnail_filter_edit.setMinimumWidth(110)
-        self.thumbnail_filter_edit.setMaximumWidth(200)
+        self.thumbnail_filter_edit.setMinimumWidth(90)
 
         self.thumbnail_filter_edit.textChanged.connect(self._filter_thumbnails)
-
-        thumbnail_header.addWidget(self.thumbnail_filter_edit)
 
         
 
         right_layout.addLayout(thumbnail_header)
+        right_layout.addWidget(self.thumbnail_filter_edit)
 
 
 
@@ -7783,6 +7858,8 @@ class DeepSliceMainWindow(QMainWindow):
 
 
         root = QVBoxLayout(page)
+
+        root.setContentsMargins(6, 4, 6, 4)
 
         root.addWidget(split)
 
@@ -9585,6 +9662,8 @@ class DeepSliceMainWindow(QMainWindow):
 
         root = QVBoxLayout(page)
 
+        root.setContentsMargins(6, 4, 6, 4)
+
         root.addWidget(split)
 
         return page
@@ -9928,6 +10007,8 @@ class DeepSliceMainWindow(QMainWindow):
 
 
         root = QVBoxLayout(page)
+
+        root.setContentsMargins(6, 4, 6, 4)
 
         root.addWidget(split)
 
@@ -11227,6 +11308,8 @@ class DeepSliceMainWindow(QMainWindow):
 
         root = QVBoxLayout(page)
 
+        root.setContentsMargins(6, 4, 6, 4)
+
         root.addWidget(split)
 
         self._refresh_atlas_volume_options()
@@ -11611,6 +11694,8 @@ class DeepSliceMainWindow(QMainWindow):
 
 
         root = QVBoxLayout(page)
+
+        root.setContentsMargins(6, 4, 6, 4)
 
         root.addWidget(split)
 
@@ -12835,6 +12920,7 @@ class DeepSliceMainWindow(QMainWindow):
 
 
         self.ingestion_warning_label.setText("\n".join(warnings))
+        self.ingestion_warning_label.setVisible(bool(warnings))
 
 
 
@@ -13995,6 +14081,10 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _on_quality_gate_error(self, error_text: str):
 
+        if _is_window_closing_or_deleted(self):
+
+            return
+
         self.run_alignment_button.setEnabled(True)
 
         self.run_alignment_button.setText("Run Alignment")
@@ -14023,6 +14113,10 @@ class DeepSliceMainWindow(QMainWindow):
 
 
     def _on_quality_gate_finished(self, quality_report: dict):
+
+        if _is_window_closing_or_deleted(self):
+
+            return
 
         self.run_alignment_button.setEnabled(True)
 
@@ -14248,6 +14342,10 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _on_prediction_progress(self, completed: int, total: int, phase: str):
 
+        if _is_window_closing_or_deleted(self):
+
+            return
+
         self._prediction_completed = max(0, int(completed))
 
         self._prediction_total = max(1, int(total))
@@ -14437,6 +14535,10 @@ class DeepSliceMainWindow(QMainWindow):
 
 
     def _append_console_log(self, message: str):
+
+        if _is_window_closing_or_deleted(self):
+
+            return
 
         timestamp = datetime.now().strftime("%H:%M:%S")
 
@@ -14698,6 +14800,10 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _on_prediction_error(self, error_text: str):
 
+        if _is_window_closing_or_deleted(self):
+
+            return
+
         self._stop_prediction_activity()
 
         self._prediction_cancel_event.clear()
@@ -14801,6 +14907,10 @@ class DeepSliceMainWindow(QMainWindow):
 
 
     def _on_prediction_finished(self, result: dict):
+
+        if _is_window_closing_or_deleted(self):
+
+            return
 
         self._stop_prediction_activity()
 
@@ -16662,6 +16772,10 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _on_atlas_progress(self, completed: int, total: int, phase: str, request_token: Optional[int] = None):
 
+        if _is_window_closing_or_deleted(self):
+
+            return
+
         # A superseded request (the user already scrubbed to a different row)
 
         # ticking in late must not overwrite the label the current, still
@@ -16694,6 +16808,10 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _on_atlas_error(self, error_text: str, request_token: Optional[int] = None):
 
+        if _is_window_closing_or_deleted(self):
+
+            return
+
         # Same staleness guard as `_on_atlas_ready`/`_on_atlas_progress`: a
 
         # superseded request's failure (e.g. a transient download error on a
@@ -16719,6 +16837,10 @@ class DeepSliceMainWindow(QMainWindow):
 
 
     def _on_atlas_ready(self, result: dict):
+
+        if _is_window_closing_or_deleted(self):
+
+            return
 
         if result.get("request_token") != self._atlas_request_token:
 
@@ -19434,6 +19556,10 @@ class DeepSliceMainWindow(QMainWindow):
 
     def _on_load_quint_finished(self, result: dict, filename: str = None):
 
+        if _is_window_closing_or_deleted(self):
+
+            return
+
         self._set_session_io_busy(False)
 
         self.state.is_dirty = False
@@ -19493,6 +19619,10 @@ class DeepSliceMainWindow(QMainWindow):
 
 
     def _on_load_quint_error(self, error_text: str):
+
+        if _is_window_closing_or_deleted(self):
+
+            return
 
         self._set_session_io_busy(False)
 

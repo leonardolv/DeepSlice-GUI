@@ -2557,3 +2557,75 @@ def test_button_clicks_and_menu_actions_do_not_forward_checked_bool(tmp_path, mo
         win.deleteLater()
 
 
+def test_worker_callbacks_guarded_and_cancelled_on_close(monkeypatch):
+    """Verify FunctionWorker callbacks are guarded after close/delete and closeEvent cancels in-flight workers."""
+    from DeepSlice.gui.workers import FunctionWorker
+
+    QApplication.instance() or QApplication([])
+    win = DeepSliceMainWindow()
+    try:
+        win.show()
+        assert win._closing is False
+
+        win._prediction_cancel_event.clear()
+        initial_atlas_token = win._atlas_request_token
+        worker = FunctionWorker(lambda: None)
+        win._track_worker(worker)
+        assert id(worker) in win.active_workers
+
+        # Rejecting unsaved-changes close keeps window open and does not cancel workers
+        win.state.is_dirty = True
+        monkeypatch.setattr(win, "_resolve_unsaved_changes", lambda _msg: False)
+        win.close()
+        assert win._closing is False
+        assert not win._prediction_cancel_event.is_set()
+        assert win._atlas_request_token == initial_atlas_token
+
+        # Accepting close marks closing, cancels prediction, and invalidates atlas token
+        monkeypatch.setattr(win, "_resolve_unsaved_changes", lambda _msg: True)
+        win.state.is_dirty = False
+        win.close()
+        assert win._closing is True
+        assert win._prediction_cancel_event.is_set()
+        assert win._atlas_request_token > initial_atlas_token
+
+        # Re-showing resets _closing
+        win.show()
+        assert win._closing is False
+        win.close()
+        assert win._closing is True
+
+        # Invoking every worker callback after close must be a safe no-op
+        win._on_auto_fix_finished({"succeeded": True, "analysis": {"auto_fix_available": True}})
+        win._on_auto_fix_error("boom")
+        win._on_quality_gate_error("scan boom")
+        win._on_quality_gate_finished({"resolution_mismatch": False})
+        win._on_prediction_progress(1, 2, "primary")
+        win._append_console_log("late log")
+        win._on_prediction_error("prediction boom")
+        win._on_prediction_finished({"slice_count": 1})
+        win._on_atlas_progress(1, 2, "atlas-ready", win._atlas_request_token)
+        win._on_atlas_error("atlas boom", win._atlas_request_token)
+        win._on_atlas_ready({"request_token": win._atlas_request_token, "image": None})
+        win._on_load_quint_finished({"slice_count": 1, "species": "mouse"})
+        win._on_load_quint_error("quint boom")
+        win._release_worker(worker)
+        assert id(worker) not in win.active_workers
+
+        # Also verify post-C++-deletion safety
+        worker2 = FunctionWorker(lambda: None)
+        win._track_worker(worker2)
+        win.deleteLater()
+        QApplication.processEvents()
+        win._release_worker(worker2)
+        win._on_prediction_finished({"slice_count": 1})
+        win._on_atlas_ready({"request_token": 0, "image": None})
+    finally:
+        try:
+            win.close()
+            win.deleteLater()
+        except RuntimeError:
+            pass
+
+
+

@@ -12,6 +12,42 @@
 
 ### GUI-20261222-export-destination - safe export preflight
 - Base 7fe6e0ce; Dot. Prediction export refuses existing CSV/JSON/XML siblings and PDF report refuses existing report; plain portable base names only. Check repeated after quality confirmation. Unique temporary write probe keeps unrelated files. No output format or calculation changes. Local full suite 668 passed, 9 skipped (TensorFlow unavailable), plus separately verified late-collision test. Windows installed smoke exercises real repeat export; remote CI pending. No claim of concurrent-writer transactional protection. Draft only.
+### Task: Fit Add Images page within 1280x650 laptop viewport without horizontal overflow (2026-12-23T22:28:00Z)
+- **Completed**: 2026-12-23
+- **Owner**: Antigravity
+- **Problem / Root Cause**:
+  - `tests/test_add_images_page.py::test_page_fits_a_laptop_and_shows_the_table` failed under Windows offscreen Qt (`assert 418 == 0`) because `DeepSliceMainWindow._build_ingestion_page()` forced `minimumSizeHint().width() == 1319` inside a 901 px `PageScroll` viewport.
+  - Long single-line option labels (`enableSectionNumbersCheck` at 646 px, `legacyParsingCheck` at 685 px), wide content-sized combo boxes (`orientationCombo` at 342 px, `thumbnailSortCombo` at 290 px), non-wrapping `DropTitle`, and keeping `thumbnailSortCombo` + `thumbnailFilterEdit` on one narrow header row pushed both splitter panes wider than 1280 px.
+  - Vertically, stacking `DropArea`'s `[ ]` icon above a wrapped title plus an always-visible empty `ingestion_warning_label` consumed excess height above `index_table`.
+- **Solution & Code Changes**:
+  - `DeepSlice/gui/main_window.py`:
+    - Imported `QSizePolicy`.
+    - Updated `DropArea.__init__()` to place `icon_label` and `title_label` on a horizontal row, enable word wrap on `title_label`, tighten padding/spacing, and set minimum height to 60 px while preserving `DropTitle` / `DropSubtitle` text and accessible metadata.
+    - Updated `_build_ingestion_page()`: shortened checkbox labels to `"Read section numbers (_s012)"` and `"Use last 3 digits (legacy)"` with full explanatory tooltips; configured `orientation_combo` and `thumbnail_sort_combo` with `QComboBox.AdjustToMinimumContentsLengthWithIcon`, `minimumContentsLength(8)`, and expanding horizontal size policy; placed `thumbnail_filter_edit` (`minimumWidth(90)`) on its own row below `thumbnail_header`; tightened `left_layout` / page margins; and hid `ingestion_warning_label` when empty (toggled in `_refresh_ingestion_views()`).
+- **Test Results & Verification Evidence** (`QT_QPA_PLATFORM=offscreen`):
+  - `python -m ruff check DeepSlice/gui/main_window.py --select F821,F822,F823,E9,F63,F7,B023,F811`: `All checks passed!`.
+  - `python -u -m pytest tests/test_add_images_page.py tests/test_top_bar_min_width.py -v --tb=short`: `12 passed in 9.26s`.
+  - `python -u -m pytest tests/ -q --tb=short --timeout=120`: `656 passed, 9 skipped, 20 warnings in 78.77s`.
+- **Status**: Completed
+
+### Task: Guard FunctionWorker callbacks against closed/deleted DeepSliceMainWindow and invalidate atlas tokens on close
+- **Completed**: 2026-12-23
+- **Owner**: Antigravity
+- **Problem / Root Cause**:
+  - `FunctionWorker` callbacks in `DeepSlice/gui/main_window.py` (`_release_worker`, `_on_auto_fix_finished`, `_on_auto_fix_error`, `_on_quality_gate_error`, `_on_quality_gate_finished`, `_on_prediction_progress`, `_append_console_log`, `_on_prediction_error`, `_on_prediction_finished`, `_on_atlas_progress`, `_on_atlas_error`, `_on_atlas_ready`, `_on_load_quint_finished`, `_on_load_quint_error`) did not check whether `DeepSliceMainWindow` was closing or C++-deleted (`shiboken6.isValid`).
+  - `_stop_background_tasks()` set `_prediction_cancel_event` and blocked tracked worker signals, but did not mark `self._closing = True` or advance `self._atlas_request_token` to invalidate in-flight atlas preview tasks.
+- **Solution & Code Changes**:
+  - `DeepSlice/gui/main_window.py`:
+    - Added module-level `_is_window_closing_or_deleted(window)` checking `window._closing` and `shiboken6.isValid(window)` (preserving compatibility with non-QObject test stubs).
+    - Added `self._closing = False`, `showEvent()` reset, and updated `_stop_background_tasks()` to set `self._closing = True` and increment `self._atlas_request_token`.
+    - Guarded `_release_worker()` and all `FunctionWorker` finished/error/progress/log slots via `_is_window_closing_or_deleted(self)`.
+  - `tests/test_ui_accessibility_and_startup.py`:
+    - Added `test_worker_callbacks_guarded_and_cancelled_on_close` verifying close refusal preserves workers, close acceptance marks `_closing`, cancels prediction, and increments `_atlas_request_token`, `show()` resets `_closing`, and all callbacks are safe no-ops after `close()` and `deleteLater()`.
+- **Test Results & Verification Evidence** (`QT_QPA_PLATFORM=offscreen`):
+  - `python -m ruff check DeepSlice/gui/main_window.py tests/test_ui_accessibility_and_startup.py --select F821,F822,F823,E9,F63,F7,B023`: `All checks passed!` (0 errors).
+  - `python -m pytest tests/test_ui_accessibility_and_startup.py tests/test_atlas_preview_staleness.py -q --tb=short`: `49 passed, 13 warnings in 34.76s`.
+  - `python -m pytest tests/ -q --tb=short`: `655 passed, 9 skipped, 1 failed` (`tests/test_add_images_page.py::test_page_fits_a_laptop_and_shows_the_table` fails identically with `assert 418 == 0` on `origin/main` `7fe6e0c` under Windows offscreen).
+- **Status**: Completed
 
 ### Task GUI-20261222-DS1: The Add images table showed section numbers beside the wrong files
 - **Completed**: 2026-12-22 00:45 UTC
