@@ -22,7 +22,7 @@ setup(
     python_requires=">=3.9,<3.13",
     packages=find_packages(),
     version=version,
-    license="GPL-3.0",
+    license="MIT",
     description="A package to align histology to 3D brain atlases",
     long_description=long_description,
     long_description_content_type="text/markdown",
@@ -79,7 +79,6 @@ setup(
         "Development Status :: 5 - Production/Stable",
         "Intended Audience :: Science/Research",
         "Topic :: Scientific/Engineering :: Bio-Informatics",
-        "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
         "Programming Language :: Python",
     ],
 )
