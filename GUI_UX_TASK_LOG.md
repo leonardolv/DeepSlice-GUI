@@ -4,6 +4,8 @@
 
 ## Blocked / Needs Review
 
+- 2026-12-22 23:58 UTC - Review atlas preview preflight before download. Offscreen session-guard tests explicitly prohibit atlas file acquisition.
+
 ## Backlog
 
 - [POLISH - Low] Remove unused `json` import in `DeepSlice/training/training_utils.py` and unused test imports/variables flagged by `ruff check --select F401,F841`.

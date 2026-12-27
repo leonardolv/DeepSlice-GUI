@@ -667,6 +667,15 @@ class DeepSliceAppState:
         cache_key = f"{self.species}:{volume_label}"
 
         if cache_key not in self._atlas_cache:
+            # Check the optional reader before fetching a potentially large volume.
+            try:
+                import nibabel as nib
+            except ImportError as exc:
+                raise RuntimeError(
+                    "nibabel is required for atlas previews. "
+                    "Install with 'pip install DeepSlice[atlas]' or 'pip install nibabel'."
+                ) from exc
+
             if log_callback is not None:
                 log_callback(f"Loading atlas volume: {self.species}:{volume_label}")
 
@@ -679,14 +688,6 @@ class DeepSliceAppState:
                 self._metadata_path,
                 download_callback=download_callback,
             )
-
-            try:
-                import nibabel as nib
-            except ImportError as exc:
-                raise RuntimeError(
-                    "nibabel is required for atlas previews. "
-                    "Install with 'pip install DeepSlice[atlas]' or 'pip install nibabel'."
-                ) from exc
 
             nifti_img = nib.load(local_path)
             volume = nifti_img.get_fdata(dtype=np.float32)
