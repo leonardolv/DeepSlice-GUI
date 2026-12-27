@@ -18,6 +18,7 @@ here.
 
 ## Completed
 
+- 2026-12-22 UTC | Dot | GUI-20261222-export-destination | base 7fe6e0ce | Implementation and local validation complete (668 passed, 9 skipped; late collision separately passed). Exact remote CI pending; see GUI log.
 ### 2026-12-23T22:28:00Z - Fit Add Images ingestion page to 1280x650 viewport without horizontal overflow (Antigravity)
 - **Problem**: `test_page_fits_a_laptop_and_shows_the_table` failed under Windows offscreen Qt (`418 == 0`) because wide ingestion checkboxes, content-sized combos, and thumbnail header controls forced the splitter wider than 1280 px.
 - **Changes**: Updated `DropArea` and `_build_ingestion_page()` in `DeepSlice/gui/main_window.py` (inline drop icon + wrapped title, concise checkbox text with full tooltips, `AdjustToMinimumContentsLengthWithIcon` on orientation/sort combos, dedicated filter row below `Thumbnails`, and hiding empty `ingestion_warning_label`). See `GUI_UX_TASK_LOG.md`.

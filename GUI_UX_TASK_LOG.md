@@ -10,6 +10,8 @@
 
 ## Completed
 
+### GUI-20261222-export-destination - safe export preflight
+- Base 7fe6e0ce; Dot. Prediction export refuses existing CSV/JSON/XML siblings and PDF report refuses existing report; plain portable base names only. Check repeated after quality confirmation. Unique temporary write probe keeps unrelated files. No output format or calculation changes. Local full suite 668 passed, 9 skipped (TensorFlow unavailable), plus separately verified late-collision test. Windows installed smoke exercises real repeat export; remote CI pending. No claim of concurrent-writer transactional protection. Draft only.
 ### Task: Fit Add Images page within 1280x650 laptop viewport without horizontal overflow (2026-12-23T22:28:00Z)
 - **Completed**: 2026-12-23
 - **Owner**: Antigravity
