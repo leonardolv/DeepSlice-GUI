@@ -12,6 +12,24 @@
 
 ## Completed
 
+### Task: Guard OS file/folder openers in headless runs and unify export directory launch (2026-12-28T20:21:00Z)
+- **Completed**: 2026-12-28
+- **Owner**: Antigravity
+- **Problem / Root Cause**:
+  - `_open_path_in_os()` (`DeepSlice/gui/main_window.py`) launched `os.startfile()` / `open` / `xdg-open` even under headless/offscreen test environments (`QT_QPA_PLATFORM=offscreen` or `PYTEST_CURRENT_TEST`).
+  - `DeepSliceMainWindow._open_export_directory()` duplicated OS-specific `os.startfile` / `xdg-open` branching directly instead of calling `_open_path_in_os()`, omitting macOS `open` support and bypassing headless guards.
+- **Solution & Code Changes**:
+  - `DeepSlice/gui/main_window.py`:
+    - Added `if _is_headless(): return` guard inside `_open_path_in_os()`.
+    - Replaced duplicated OS-launch branching in `_open_export_directory()` with `_open_path_in_os(output_dir)`.
+  - `tests/test_ui_accessibility_and_startup.py`:
+    - Added `test_open_path_in_os_and_export_directory_headless_guards` verifying headless suppression and interactive OS launcher dispatch.
+- **Test Results & Verification Evidence** (`QT_QPA_PLATFORM=offscreen`, Python 3.14.3):
+  - `ruff check DeepSlice/gui/main_window.py tests/test_ui_accessibility_and_startup.py --select F821,F822,F823,E9,F63,F7,B023,F811`: `All checks passed!`.
+  - `python -u -m pytest tests/test_ui_accessibility_and_startup.py -q --tb=short --timeout=60`: `41 passed, 13 warnings in 23.18s`.
+  - `python -u -m pytest tests/ -q --tb=short --timeout=60`: `673 passed, 10 skipped, 58 warnings in 94.61s`.
+- **Status**: Completed
+
 ### GUI-20261222-export-destination - safe export preflight
 - Base 7fe6e0ce; Dot. Prediction export refuses existing CSV/JSON/XML siblings and PDF report refuses existing report; plain portable base names only. Check repeated after quality confirmation. Unique temporary write probe keeps unrelated files. No output format or calculation changes. Local full suite 668 passed, 9 skipped (TensorFlow unavailable), plus separately verified late-collision test. Windows installed smoke exercises real repeat export; remote CI pending. No claim of concurrent-writer transactional protection. Draft only.
 ### Task: Fit Add Images page within 1280x650 laptop viewport without horizontal overflow (2026-12-23T22:28:00Z)

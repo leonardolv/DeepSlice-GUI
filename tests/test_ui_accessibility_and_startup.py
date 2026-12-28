@@ -2628,4 +2628,34 @@ def test_worker_callbacks_guarded_and_cancelled_on_close(monkeypatch):
             pass
 
 
+def test_open_path_in_os_and_export_directory_headless_guards(monkeypatch, tmp_path):
+    """Verify _open_path_in_os and _open_export_directory skip OS launchers in headless runs and dispatch interactively."""
+    from DeepSlice.gui import main_window as mw_mod
+
+    QApplication.instance() or QApplication([])
+    win = DeepSliceMainWindow()
+    try:
+        export_dir = tmp_path / "exports"
+        export_dir.mkdir()
+        win.output_dir_edit.setText(str(export_dir))
+
+        launched = []
+        monkeypatch.setattr(mw_mod.os, "startfile", lambda p: launched.append(("startfile", p)), raising=False)
+        monkeypatch.setattr(mw_mod.subprocess, "Popen", lambda args: launched.append(("popen", args)))
+
+        # Headless mode (default in pytest/offscreen) must not launch OS explorer/viewer
+        win._open_export_directory()
+        mw_mod._open_path_in_os(str(export_dir))
+        assert launched == []
+
+        # Interactive mode dispatches through unified _open_path_in_os
+        monkeypatch.setattr(mw_mod, "_is_headless", lambda: False)
+        win._open_export_directory()
+        assert len(launched) == 1
+        assert launched[0][1] == str(export_dir) or launched[0][1] == ["open", str(export_dir)] or launched[0][1] == ["xdg-open", str(export_dir)]
+    finally:
+        win.close()
+        win.deleteLater()
+
+
 

@@ -187,6 +187,10 @@ def _open_path_in_os(path: str) -> None:
 
     """
 
+    if _is_headless():
+
+        return
+
     if os.name == "nt":
 
         os.startfile(path)  # type: ignore[attr-defined]
@@ -18595,13 +18599,7 @@ class DeepSliceMainWindow(QMainWindow):
 
         try:
 
-            if os.name == "nt":
-
-                os.startfile(output_dir)  # type: ignore[attr-defined]
-
-            else:
-
-                subprocess.Popen(["xdg-open", output_dir])
+            _open_path_in_os(output_dir)
 
         except Exception as exc:
 

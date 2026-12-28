@@ -18,6 +18,11 @@ here.
 
 ## Completed
 
+### 2026-12-28T20:21:00Z - Guard OS file/folder openers in headless runs and unify export directory launch (Antigravity)
+- **Problem**: `_open_path_in_os()` and `_open_export_directory()` in `DeepSlice/gui/main_window.py` lacked `_is_headless()` guards, and `_open_export_directory()` duplicated Windows/Linux launcher code without macOS support.
+- **Changes**: Added `_is_headless()` guard in `_open_path_in_os()`, routed `_open_export_directory()` through `_open_path_in_os()`, and added `test_open_path_in_os_and_export_directory_headless_guards` in `tests/test_ui_accessibility_and_startup.py`. See `GUI_UX_TASK_LOG.md`.
+- **Validation**: `ruff` (`F821,F822,F823,E9,F63,F7,B023,F811`) passed; `pytest tests/test_ui_accessibility_and_startup.py` -> `41 passed`; full `pytest tests/` -> `673 passed, 10 skipped`.
+
 - 2026-12-22 UTC | Dot | GUI-20261222-export-destination | base 7fe6e0ce | Implementation and local validation complete (668 passed, 9 skipped; late collision separately passed). Exact remote CI pending; see GUI log.
 ### 2026-12-23T22:28:00Z - Fit Add Images ingestion page to 1280x650 viewport without horizontal overflow (Antigravity)
 - **Problem**: `test_page_fits_a_laptop_and_shows_the_table` failed under Windows offscreen Qt (`418 == 0`) because wide ingestion checkboxes, content-sized combos, and thumbnail header controls forced the splitter wider than 1280 px.
