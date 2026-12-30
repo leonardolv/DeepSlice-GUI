@@ -115,7 +115,7 @@ def test_training_metadata_roundtrip(tmp_path):
 
 
 def test_build_training_callbacks_creates_checkpoint_template(tmp_path):
-    tf = pytest.importorskip("tensorflow")
+    pytest.importorskip("tensorflow")
     callbacks, checkpoint_template = build_training_callbacks(str(tmp_path), patience=4)
 
     assert isinstance(callbacks, list)

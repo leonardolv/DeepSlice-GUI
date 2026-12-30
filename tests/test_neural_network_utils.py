@@ -4,7 +4,6 @@ import pathlib
 import sys
 
 import numpy as np
-import pandas as pd
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
@@ -20,7 +19,6 @@ from DeepSlice.neural_network.neural_network import (
     _run_inference_passes,
     _validate_prediction_matrix,
     inspect_image_batch,
-    inspect_image_quality,
 )
 
 

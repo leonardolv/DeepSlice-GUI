@@ -57,7 +57,6 @@ def _ensure_deepslice_log_propagation():
     import logging
 
     logger = logging.getLogger("DeepSlice")
-    prev = logger.propagate
     logger.propagate = True
     yield
     logger.propagate = True

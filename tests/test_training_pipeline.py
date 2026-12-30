@@ -1,9 +1,7 @@
 """Tests for training pipeline: label loading, split manifest, and utility
 functions that do not require TensorFlow or real images."""
-import json
 import pathlib
 import sys
-import tempfile
 
 import numpy as np
 import pandas as pd
@@ -18,7 +16,6 @@ from DeepSlice.training.training_utils import (
     infer_initial_epoch_from_checkpoint,
     latest_checkpoint_path,
     mixup_batch,
-    set_global_seed,
     split_dataframe_by_group,
     temperature_scale_logits,
 )
@@ -26,7 +23,6 @@ from DeepSlice.training.train_runner import (
     _load_labels_dataframe,
     _split_manifest_payload,
     _standardize_labels_dataframe,
-    build_split_dataframe,
     discover_image_paths,
     prepare_training_run,
 )

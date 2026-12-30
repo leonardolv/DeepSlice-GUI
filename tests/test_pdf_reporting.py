@@ -2,7 +2,6 @@
 
 from pathlib import Path
 from unittest.mock import patch
-import numpy as np
 import pandas as pd
 import pytest
 pytest.importorskip("reportlab")
@@ -210,7 +209,7 @@ class TestMainWindowPdfDefaults:
 
         monkeypatch.setattr(QTimer, "singleShot", staticmethod(lambda *a, **kw: None))
 
-        app = QApplication.instance() or QApplication([])
+        _app = QApplication.instance() or QApplication([])
         win = DeepSliceMainWindow()
         try:
             assert win.pdf_include_stats.isChecked() is True

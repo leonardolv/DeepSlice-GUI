@@ -18,6 +18,11 @@ here.
 
 ## Completed
 
+### 2026-12-30T15:14:00Z - Clean up unused imports and variables across training utilities and tests (Antigravity)
+- **Problem**: `DeepSlice/training/training_utils.py` and 10 test files contained 49 unused imports and unused local variables (`F401`, `F841`), including an unasserted `initial_theme` variable in `tests/test_ui_accessibility_and_startup.py`.
+- **Changes**: Removed the unused imports/assignments and turned `initial_theme` into a theme-toggle round-trip assertion. See `GUI_UX_TASK_LOG.md`.
+- **Validation**: `ruff check DeepSlice tests --select F401,F841,F821,F822,F823,E9,F63,F7,B023,F811` passed (`All checks passed!`); `pytest` across all 8 runnable affected test files -> `154 passed, 1 skipped` (`QT_QPA_PLATFORM=offscreen`).
+
 ### 2026-12-28T20:21:00Z - Guard OS file/folder openers in headless runs and unify export directory launch (Antigravity)
 - **Problem**: `_open_path_in_os()` and `_open_export_directory()` in `DeepSlice/gui/main_window.py` lacked `_is_headless()` guards, and `_open_export_directory()` duplicated Windows/Linux launcher code without macOS support.
 - **Changes**: Added `_is_headless()` guard in `_open_path_in_os()`, routed `_open_export_directory()` through `_open_path_in_os()`, and added `test_open_path_in_os_and_export_directory_headless_guards` in `tests/test_ui_accessibility_and_startup.py`. See `GUI_UX_TASK_LOG.md`.

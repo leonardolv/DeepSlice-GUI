@@ -1,9 +1,7 @@
 """Tests for DSModel validation, pure-logic helpers, and DeepSliceAppState
 methods that do not require model weights or image files."""
-import json
 import pathlib
 import sys
-import tempfile
 
 import numpy as np
 import pandas as pd
@@ -11,7 +9,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
-from DeepSlice.gui.state import DeepSliceAppState, SUPPORTED_IMAGE_FORMATS
+from DeepSlice.gui.state import DeepSliceAppState
 
 
 # ---------------------------------------------------------------------------

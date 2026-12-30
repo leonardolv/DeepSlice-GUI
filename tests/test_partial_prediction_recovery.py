@@ -8,7 +8,6 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from DeepSlice.gui import state as state_module
 from DeepSlice.gui.state import DeepSliceAppState, PartialPredictionAvailable
 
 

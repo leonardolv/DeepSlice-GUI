@@ -1,8 +1,6 @@
 """Real Export button tests with artificial, prealigned sections."""
-from pathlib import Path
 import pandas as pd
 import pytest
-from PySide6.QtWidgets import QApplication
 from DeepSlice.gui.main_window import DeepSliceMainWindow
 from scripts.create_synthetic_demo import create_demo
 

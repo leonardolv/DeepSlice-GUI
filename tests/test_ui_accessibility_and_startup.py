@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 
 from PySide6.QtCore import Qt
 
@@ -13,7 +12,7 @@ from DeepSlice.gui.main_window import DeepSliceMainWindow, DropArea, ThumbnailLi
 
 
 def test_drop_area_accessibility():
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     area = DropArea()
     try:
         assert area.accessibleName() == "Image and Folder Ingestion Drop Area"
@@ -23,7 +22,7 @@ def test_drop_area_accessibility():
 
 
 def test_thumbnail_list_widget_accessibility():
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     list_widget = ThumbnailListWidget()
     try:
         assert list_widget.accessibleName() == "Thumbnail Sections List"
@@ -33,7 +32,7 @@ def test_thumbnail_list_widget_accessibility():
 
 
 def test_main_window_status_accessibility_and_headless_startup():
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         assert win.objectName() == "deepSliceMainWindow"
@@ -54,7 +53,7 @@ def test_main_window_status_accessibility_and_headless_startup():
 
 
 def test_preferences_dialog_accessibility_and_reset_to_defaults():
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         dlg = win._create_preferences_dialog()
@@ -180,7 +179,7 @@ def test_preferences_dialog_accessibility_and_reset_to_defaults():
 def test_console_and_prediction_controls_accessibility():
     from PySide6.QtCore import Qt
 
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         assert win.prediction_progress_bar.accessibleName() == "Prediction Task Progress"
@@ -220,7 +219,7 @@ def test_console_and_prediction_controls_accessibility():
 def test_header_toolbar_accessibility_and_cursors():
     from PySide6.QtCore import Qt
 
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         assert win.hardware_button.accessibleName() == "Hardware Health and Acceleration Info"
@@ -270,7 +269,7 @@ def test_hardware_health_cpu_fallback(monkeypatch):
     import sys
     from unittest.mock import patch
 
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         # Simulate tensorflow import error
@@ -295,7 +294,7 @@ def test_hardware_health_cpu_fallback(monkeypatch):
 def test_export_page_accessibility_and_copy_feedback():
     from PySide6.QtCore import Qt
 
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         assert win.output_dir_edit.accessibleName() == "Export Output Directory"
@@ -359,7 +358,7 @@ def test_export_page_accessibility_and_copy_feedback():
 
 
 def test_helper_dialogs_accessibility_and_headless_safety():
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         # About dialog
@@ -480,7 +479,7 @@ def test_helper_dialogs_accessibility_and_headless_safety():
 def test_ingestion_and_configuration_pages_accessibility_and_cursors():
     from PySide6.QtCore import Qt
 
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         # Ingestion page controls
@@ -543,7 +542,7 @@ def test_ingestion_and_configuration_pages_accessibility_and_cursors():
 
 def test_curation_page_controls_accessibility_and_cursors():
     from PySide6.QtCore import Qt
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         # Curation list header & reordering controls
@@ -643,7 +642,7 @@ def test_curation_page_controls_accessibility_and_cursors():
 
 
 def test_shortcuts_and_linearity_zoom_tooltips():
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         # Check tooltips reflect shortcut hints
@@ -685,7 +684,7 @@ def test_shortcuts_and_linearity_zoom_tooltips():
 
 
 def test_polish_pass_layout_and_theme_rules():
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         # Pages are scrollable so the Review page cannot force a huge minimum window size.
@@ -716,7 +715,7 @@ def test_polish_pass_layout_and_theme_rules():
 
 def test_fullscreen_preview_and_logged_error_accessibility_and_cursors():
     from PySide6.QtWidgets import QListWidgetItem, QPushButton, QMessageBox
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         item = QListWidgetItem("test_slice.png")
@@ -743,7 +742,7 @@ def test_fullscreen_preview_and_logged_error_accessibility_and_cursors():
 
 def test_training_actions_and_split_dialog_accessibility_and_cursors(tmp_path):
     from PySide6.QtWidgets import QMessageBox
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         # Check widget object names, accessible names, cursors, and tooltips
@@ -796,7 +795,7 @@ def test_training_actions_and_split_dialog_accessibility_and_cursors(tmp_path):
 
 def test_about_dialog_accessibility_and_button_cursors():
     from PySide6.QtWidgets import QPushButton
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         dlg = win._show_about_dialog()
@@ -815,7 +814,7 @@ def test_about_dialog_accessibility_and_button_cursors():
 
 
 def test_actionable_warning_headless_and_accessibility():
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         box = win._actionable_warning(
@@ -839,7 +838,7 @@ def test_actionable_warning_headless_and_accessibility():
 
 
 def test_thumbnail_and_curation_context_menus_accessibility_and_actions():
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         from PySide6.QtWidgets import QListWidgetItem
@@ -883,7 +882,7 @@ def test_thumbnail_and_curation_context_menus_accessibility_and_actions():
 
 def test_export_and_report_headless_actionable_warnings():
     """Verify _export_predictions, _generate_report, and _preview_report trigger actionable warnings headlessly."""
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         win.state.predictions = None
@@ -928,7 +927,7 @@ def test_alignment_and_anchor_headless_actionable_warnings():
     import pandas as pd
     import numpy as np
 
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         warning_calls = []
@@ -1073,7 +1072,7 @@ def test_main_window_extended_navigation_and_helper_dialogs(qapp):
 
 def test_main_window_extended_ergonomics_and_species_selection():
     """Assert next_page, previous_page, bad section queries, export properties, and species selection."""
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         # Step forward and backward
@@ -1120,7 +1119,7 @@ def test_drop_area_toast_overlay_and_slice_view_ergonomics():
     from DeepSlice.gui.main_window import DropArea, ToastOverlay, SliceGraphicsView
     from PySide6.QtWidgets import QApplication
 
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
 
     # 1. DropArea
     drop = DropArea()
@@ -1173,7 +1172,7 @@ def test_thumbnail_and_flag_list_widget_and_main_window_curation_ergonomics():
     from PySide6.QtCore import Qt
     from DeepSlice.gui.main_window import DeepSliceMainWindow, ThumbnailListWidget, FlagListWidget
 
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
 
     # 1. ThumbnailListWidget
     thumb = ThumbnailListWidget()
@@ -1276,7 +1275,7 @@ def test_configuration_page_accessibility_properties_and_ergonomics():
     from PySide6.QtWidgets import QApplication
     from PySide6.QtCore import Qt
 
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         # 1. Object names and accessible metadata
@@ -2076,7 +2075,7 @@ def test_top_bar_sidebar_guide_banner_and_status_bar_accessibility_and_ergonomic
 
 
 def test_file_io_session_actions_and_training_manifest_triggers(tmp_path):
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         # Headless guards: calling without parameters in offscreen test environment returns None without blocking
@@ -2144,7 +2143,7 @@ def test_file_io_session_actions_and_training_manifest_triggers(tmp_path):
 
 
 def test_dialog_accessible_descriptions_and_triggers():
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         # 1. Onboarding dialog trigger & accessibility
@@ -2182,6 +2181,7 @@ def test_dialog_accessible_descriptions_and_triggers():
         win.trigger_theme_toggle()
         # Theme toggled
         win.trigger_theme_toggle()
+        assert getattr(win, "_current_theme", "dark") == initial_theme
 
         # 6. Export and report triggers without active predictions (headless warning safe)
         win.trigger_export_predictions()
@@ -2202,7 +2202,7 @@ def test_hardware_health_survives_broken_tensorflow_import(monkeypatch):
             raise TypeError("simulated numpy ABI mismatch")
         return real_import(name, *args, **kwargs)
 
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         monkeypatch.setattr(builtins, "__import__", broken_import)
@@ -2216,7 +2216,7 @@ def test_hardware_health_survives_broken_tensorflow_import(monkeypatch):
 
 
 def test_action_verb_confirmations_and_dialog_accessible_descriptions(tmp_path):
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     try:
         # 1. Action-verb confirmation dialog inspection
@@ -2316,7 +2316,7 @@ def test_status_bar_type_hint_timer_cleanup_and_onboarding_bool_setting(monkeypa
     hints = typing.get_type_hints(DeepSliceMainWindow.status_bar_widget.fget, globalns=vars(mw_mod))
     assert hints.get("return") is QStatusBar
 
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     win = DeepSliceMainWindow()
     prev_onboarding = win._settings.value("onboarding_complete", None)
     prev_version = win._settings.value("last_seen_version", None)

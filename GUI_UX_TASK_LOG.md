@@ -8,9 +8,21 @@
 
 ## Backlog
 
-- [POLISH - Low] Remove unused `json` import in `DeepSlice/training/training_utils.py` and unused test imports/variables flagged by `ruff check --select F401,F841`.
-
 ## Completed
+
+### Task: Clean up unused imports and variables across training utilities and tests (2026-12-30T15:14:00Z)
+- **Completed**: 2026-12-30
+- **Owner**: Antigravity
+- **Problem / Root Cause**:
+  - `DeepSlice/training/training_utils.py` retained an unused `json` import (`F401`), and 10 test modules (`tests/conftest.py`, `tests/test_dsmodel_validation.py`, `tests/test_export_destination_safety.py`, `tests/test_neural_network_utils.py`, `tests/test_partial_prediction_recovery.py`, `tests/test_pdf_reporting.py`, `tests/test_session_roundtrip.py`, `tests/test_training_pipeline.py`, `tests/test_training_utils.py`, and `tests/test_ui_accessibility_and_startup.py`) had 48 unused imports or unused local variables (`F401`, `F841`), including an unchecked `initial_theme` variable in `tests/test_ui_accessibility_and_startup.py`.
+- **Solution & Code Changes**:
+  - `DeepSlice/training/training_utils.py`: Removed unused `import json`.
+  - `tests/conftest.py`, `tests/test_dsmodel_validation.py`, `tests/test_export_destination_safety.py`, `tests/test_neural_network_utils.py`, `tests/test_partial_prediction_recovery.py`, `tests/test_pdf_reporting.py`, `tests/test_session_roundtrip.py`, `tests/test_training_pipeline.py`, `tests/test_training_utils.py`: Removed unused imports/assignments (`prev =`, `tf =`) and retained live `QApplication` reference via `_app`.
+  - `tests/test_ui_accessibility_and_startup.py`: Removed unused `Path` import, retained `QApplication` reference via `_app`, and added `assert getattr(win, "_current_theme", "dark") == initial_theme` after double theme toggle.
+- **Test Results & Verification Evidence** (`QT_QPA_PLATFORM=offscreen`, Python 3.14.3):
+  - `ruff check DeepSlice tests --select F401,F841,F821,F822,F823,E9,F63,F7,B023,F811`: `All checks passed!`.
+  - `python -u -m pytest tests/test_dsmodel_validation.py tests/test_export_destination_safety.py tests/test_partial_prediction_recovery.py tests/test_pdf_reporting.py tests/test_session_roundtrip.py tests/test_training_pipeline.py tests/test_training_utils.py tests/test_ui_accessibility_and_startup.py -q --tb=short --timeout=60`: `154 passed, 1 skipped, 53 warnings in 96.38s`.
+- **Status**: Completed
 
 ### Task: Guard OS file/folder openers in headless runs and unify export directory launch (2026-12-28T20:21:00Z)
 - **Completed**: 2026-12-28
