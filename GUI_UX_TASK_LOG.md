@@ -4,11 +4,12 @@
 
 ## Blocked / Needs Review
 
-- 2026-12-22 23:58 UTC - Review atlas preview preflight before download. Offscreen session-guard tests explicitly prohibit atlas file acquisition.
-
 ## Backlog
 
 ## Completed
+
+- 2026-12-22 23:58 UTC - Review atlas preview preflight before download. Offscreen session-guard tests explicitly prohibit atlas file acquisition.
+  [Reconciled 2026-12-31 by Claude: PR #88 merged, checks the reader before any download]
 
 ### Task: Clean up unused imports and variables across training utilities and tests (2026-12-30T15:14:00Z)
 - **Completed**: 2026-12-30
