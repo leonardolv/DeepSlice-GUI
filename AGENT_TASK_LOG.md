@@ -16,6 +16,8 @@ here.
 
 ## In Progress
 
+- 2027-01-02T00:20Z | Claude | GUI-20270102-depth-by-number | claude/bold-cray-pg0v31 | base f453ff8 | Filling depths ignores missing section numbers and gives wrong positions. See GUI log.
+
 ## Completed
 
 ### 2026-12-30T15:14:00Z - Clean up unused imports and variables across training utilities and tests (Antigravity)

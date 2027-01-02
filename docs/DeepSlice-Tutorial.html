@@ -588,7 +588,7 @@ python -m pip install -e ".[all]"</pre>
     <ul>
       <li><em>Detect Outliers</em> marks sections that deviate statistically in angle or spacing (strictness set by <em>Outlier sensitivity</em> in Settings).</li>
       <li><em>Auto-Flag Low Confidence</em> also flags sections below your <em>Medium confidence</em> threshold and high-risk ones.</li>
-      <li><em>Interpolate Flagged Depths</em> then fills the AP depth of flagged sections from confident neighbours (gaps up to 6 sections).</li>
+      <li><em>Interpolate Flagged Depths</em> then fills the AP depth of flagged sections from confident neighbours (up to 6 flagged sections in a row). The distance is measured in section numbers, so a missing section keeps its space. For example, if sections 1 and 10 sit at depths 396 and 360, flagged section 2 goes to 392. If the result is wrong, click <em>Undo</em>.</li>
       <li><em>Reset All Flags</em> clears the ticks again.</li>
     </ul>
   </div>
@@ -628,7 +628,7 @@ python -m pip install -e ".[all]"</pre>
   <div class="step-num">7</div>
   <div class="step-body">
     <h4>Pin known sections with anchors</h4>
-    <p>In <strong>Anchor Alignment</strong>: select a section, type its known <em>Target AP depth</em>, click <em>Set/Update Anchor</em> (<span class="sc">A</span>). <em>Remove Anchor</em> (<span class="sc">D</span>) and <em>Clear</em> undo anchors. With at least two anchors, <em>Distribute Between Anchors</em> spreads the remaining depths between them.</p>
+    <p>In <strong>Anchor Alignment</strong>: select a section, type its known <em>Target AP depth</em>, click <em>Set/Update Anchor</em> (<span class="sc">A</span>). <em>Remove Anchor</em> (<span class="sc">D</span>) and <em>Clear</em> undo anchors. With at least two anchors, <em>Distribute Between Anchors</em> spreads the remaining depths between them by section number, so missing sections keep their space. Without section numbers the sections are spaced evenly.</p>
     <div class="tip"><strong>Example:</strong> Section 1 sits at the olfactory bulb and section 45 at the cerebellum, and you know both depths. Anchor both, then click <em>Distribute Between Anchors</em>.</div>
   </div>
 </div>
