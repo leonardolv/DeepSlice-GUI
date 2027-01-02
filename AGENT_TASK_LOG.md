@@ -16,10 +16,18 @@ here.
 
 ## In Progress
 - 2027-01-02T20:50Z | Claude | SCI-20270102-mouse-center | claude/bold-cray-x2sxze | base fed0ff8 | RUN-20270102T2032Z-claude. Mouse section depths are read at the wrong point of the atlas.
+  - **Problem**: depths of mouse sections were read at x = 264, z = 228. QuickNII's axes are left-right (456), front-back (528) and up-down (320), so the middle is x = 228, z = 160. For a section tilted 10 degrees from top to bottom the depth was about 300 um off. Flat sections were right.
+  - **Root cause**: commit bdd226ea (2026-04-15) replaced (456, 0, 320) with a table that lists the mouse axes in the wrong order.
+  - **Affected**: the depth shown, anchors, Interpolate Flagged Depths, Enforce Index Order and Spacing, and the weights in Normalize Angles. Rat is not affected.
+  - **Fix**: the order in `ATLAS_DIMS` in `depth_estimation.py`. File formats do not change.
+  - **Verification**: `tests/test_brain_center_depth.py` solves the image corners directly, for tilted sections and for the example brain. Equal to published DeepSlice 1.3.1 for 2,000 random planes. Full suite: see the PR.
+  - **Not checked**: real predictions, Windows.
+<!-- RESUME: a run other than RUN-20270102T2032Z-claude reviews the PR, because it changes depths. -->
 
-- 2027-01-02T00:20Z | Claude | GUI-20270102-depth-by-number | claude/bold-cray-pg0v31 | base f453ff8 | Filling depths ignores missing section numbers and gives wrong positions. See GUI log.
 
 ## Completed
+
+- 2027-01-02T00:20Z | Claude | GUI-20270102-depth-by-number | claude/bold-cray-pg0v31 | base f453ff8 | Filling depths ignores missing section numbers and gives wrong positions. See GUI log. [Reconciled 2027-01-02 by Claude: PR #90 reviewed by a second run and merged]
 
 ### 2026-12-30T15:14:00Z - Clean up unused imports and variables across training utilities and tests (Antigravity)
 - **Problem**: `DeepSlice/training/training_utils.py` and 10 test files contained 49 unused imports and unused local variables (`F401`, `F841`), including an unasserted `initial_theme` variable in `tests/test_ui_accessibility_and_startup.py`.
