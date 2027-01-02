@@ -2,8 +2,9 @@ import numpy as np
 from .plane_alignment_functions import plane_alignment
 
 
+# Voxels along QuickNII's x (left-right), y (front-back) and z (up-down) axes.
 ATLAS_DIMS = {
-    "mouse": (528, 320, 456),
+    "mouse": (456, 528, 320),
     "rat": (512, 1024, 512),
 }
 
