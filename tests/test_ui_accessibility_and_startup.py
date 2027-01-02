@@ -949,24 +949,26 @@ def test_alignment_and_anchor_headless_actionable_warnings():
         actions = kwargs.get("actions") or []
         assert any("Ingestion Page" in a[0] for a in actions)
 
-        # 2. Anchor alignment with depth payload mismatch
+        # 2. Anchor alignment when one section has no alignment
         win.state.predictions = pd.DataFrame({
             "Filenames": ["s1.png", "s2.png"],
-            "ox": [0.0, 0.0],
-            "oy": [100.0, 200.0],
-            "oz": [0.0, 0.0],
-            "bad": [False, False],
+            "ox": [456.0, np.nan],
+            "oy": [100.0, np.nan],
+            "oz": [320.0, np.nan],
+            "ux": [-456.0, np.nan],
+            "uy": [0.0, np.nan],
+            "uz": [0.0, np.nan],
+            "vx": [0.0, np.nan],
+            "vy": [0.0, np.nan],
+            "vz": [-320.0, np.nan],
         })
         win._anchor_depth_targets = {0: 105.0, 1: 195.0}
-        # mock linearity_payload to return mismatched length
-        orig_lin = win.state.linearity_payload
-        win.state.linearity_payload = lambda: {"y": np.array([100.0])}
         win._apply_anchor_interpolation()
         assert len(warning_calls) == 2
         args, kwargs = warning_calls[-1]
         assert kwargs.get("title") == "Anchor Alignment"
-        assert "Depth payload does not match" in kwargs.get("message")
-        win.state.linearity_payload = orig_lin
+        assert "invalid values" in kwargs.get("message")
+        assert win.state.predictions.loc[0, "oy"] == 100.0
     finally:
         win.close()
         win.deleteLater()

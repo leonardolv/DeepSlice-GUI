@@ -4,10 +4,19 @@
 
 ### GUI-20270102-depth-by-number
 - 2027-01-02T00:20Z | Claude | claude/bold-cray-pg0v31 | base f453ff8 | RUN-20270102T0004Z-claude. Interpolate Flagged Depths and Distribute Between Anchors ignore missing section numbers.
+- **Problem**: both buttons counted rows instead of section numbers. With sections 1, 2, 10 and 11, flagged section 2 went to depth 378 instead of 392 (350 um away). A neighbor without an alignment also erased the position of the flagged section.
+- **Fix** (`DeepSlice/gui/state.py`): distances are measured in section numbers. Without numbers the row order is used, as before. Unaligned sections are neither used nor filled. The anchor calculation moved from the window to `distribute_between_anchors`, and both actions now refresh the out-of-range and angle checks.
+- **Unchanged**: evenly numbered series, the limit of 6 flagged sections in a row, and sections outside the anchors.
+- **Verification**: `tests/test_depths_follow_section_numbers.py` clicks the real buttons on a tilted synthetic series and compares with the known depths and with `numpy.interp`. Full suite: see the PR. Tutorial and in-app help updated.
+- **Not checked**: real sections, real model predictions, Windows.
+<!-- RESUME: a run other than RUN-20270102T0004Z-claude reviews the PR, because it changes depths. Check one irregular series by hand. -->
 
 ## Blocked / Needs Review
 
 ## Backlog
+
+- The section direction chosen in Settings has no effect on Enforce Index Spacing with a typed thickness: `enforce_index_spacing` in `state.py` sets the sign, `space_according_to_index` removes it and uses the detected direction. Seen 2027-01-02, both choices gave identical depths. Changes results, so it needs a second-run review.
+- Distribute Between Anchors refuses a series that has a section without an alignment, and the message does not say which one. Seen 2027-01-02.
 
 ## Completed
 

@@ -1159,7 +1159,33 @@ class DeepSliceAppState:
         self._sync_model_predictions()
         return newly_flagged
 
+    def _section_positions(self) -> np.ndarray:
+        """Where each row sits along the cutting axis, for interpolating depths.
+
+        The section numbers when every row has one, so that a gap in the
+        numbers (a lost section) counts as distance. Otherwise the row order,
+        which assumes even spacing.
+        """
+        rows = np.arange(len(self.predictions), dtype=float)
+        if "nr" not in self.predictions.columns:
+            return rows
+        numbers = pd.to_numeric(self.predictions["nr"], errors="coerce").to_numpy(dtype=float)
+        return numbers if np.all(np.isfinite(numbers)) else rows
+
+    @staticmethod
+    def _interpolate_depth(position, left_position, right_position, left_depth, right_depth) -> float:
+        span = right_position - left_position
+        # Equal section numbers leave no distance to divide by: use the middle.
+        alpha = (position - left_position) / span if span > 0 else 0.5
+        return float((1.0 - alpha) * left_depth + alpha * right_depth)
+
     def interpolate_bad_section_depths(self, max_gap: int = 6) -> int:
+        """Place flagged sections between their nearest trusted neighbours.
+
+        The distance to each neighbour is measured in section numbers.
+        ``max_gap`` counts the flagged sections in a row, not the numbers.
+        Sections without an alignment are neither used nor filled.
+        """
         if self.predictions is None:
             raise ValueError("No predictions available")
         if len(self.predictions) < 3:
@@ -1176,24 +1202,28 @@ class DeepSliceAppState:
             dtype=float,
         )
         target_depths = depths.copy()
-        good_indices = np.where(~bad_mask)[0]
-        if len(good_indices) < 2:
+        positions = self._section_positions()
+        order = np.argsort(positions, kind="stable")
+        order = order[np.isfinite(depths[order])]
+        good_ranks = np.where(~bad_mask[order])[0]
+        if len(good_ranks) < 2:
             return 0
 
         replaced = 0
         max_gap = int(max(1, max_gap))
 
-        for idx in np.where(bad_mask)[0]:
-            left_candidates = good_indices[good_indices < idx]
-            right_candidates = good_indices[good_indices > idx]
+        for rank in np.where(bad_mask[order])[0]:
+            left_candidates = good_ranks[good_ranks < rank]
+            right_candidates = good_ranks[good_ranks > rank]
             if len(left_candidates) == 0 or len(right_candidates) == 0:
                 continue
-            left = int(left_candidates[-1])
-            right = int(right_candidates[0])
-            gap_size = int(right - left - 1)
-            if gap_size > max_gap:
+            left_rank, right_rank = int(left_candidates[-1]), int(right_candidates[0])
+            if right_rank - left_rank - 1 > max_gap:
                 continue
-            target_depths[idx] = float(np.interp(idx, [left, right], [depths[left], depths[right]]))
+            idx, left, right = order[rank], order[left_rank], order[right_rank]
+            target_depths[idx] = self._interpolate_depth(
+                positions[idx], positions[left], positions[right], depths[left], depths[right]
+            )
             replaced += 1
 
         if replaced == 0:
@@ -1201,7 +1231,7 @@ class DeepSliceAppState:
 
         self.is_dirty = True
         self.snapshot_predictions()
-        delta = target_depths - depths
+        delta = np.where(np.isfinite(depths), target_depths - depths, 0.0)
         self.predictions["oy"] = self.predictions["oy"].astype(float) + delta
 
         if "review_status" not in self.predictions.columns:
@@ -1215,6 +1245,54 @@ class DeepSliceAppState:
         self._annotate_prediction_diagnostics()
         self._sync_model_predictions()
         return replaced
+
+    def distribute_between_anchors(self, anchors: Dict[int, float]) -> int:
+        """Move the series so that each anchored row sits at its known depth.
+
+        ``anchors`` maps row positions to target depths. Rows between two
+        anchors are placed by their section number, so a lost section leaves
+        its space. Rows outside the anchors move with the nearest one.
+
+        :return: the number of anchors used
+        """
+        if self.predictions is None:
+            raise ValueError("No predictions available")
+        n_rows = len(self.predictions)
+        usable = {int(row): float(depth) for row, depth in anchors.items() if 0 <= int(row) < n_rows}
+        if len(usable) < 2:
+            raise ValueError("At least two anchors are required")
+
+        depths = np.asarray(
+            calculate_brain_center_depths(self.predictions, species=self.species), dtype=float
+        )
+        positions = self._section_positions()
+        order = np.argsort(positions, kind="stable")
+        target_depths = depths.copy()
+        anchor_ranks = [rank for rank, row in enumerate(order) if int(row) in usable]
+
+        first, last = int(order[anchor_ranks[0]]), int(order[anchor_ranks[-1]])
+        before, after = order[: anchor_ranks[0]], order[anchor_ranks[-1] + 1 :]
+        target_depths[before] += usable[first] - depths[first]
+        target_depths[after] += usable[last] - depths[last]
+        for start_rank, end_rank in zip(anchor_ranks[:-1], anchor_ranks[1:]):
+            start, end = int(order[start_rank]), int(order[end_rank])
+            for row in order[start_rank + 1 : end_rank]:
+                target_depths[row] = self._interpolate_depth(
+                    positions[row], positions[start], positions[end], usable[start], usable[end]
+                )
+        for row, depth in usable.items():
+            target_depths[row] = depth
+
+        delta = target_depths - depths
+        if not np.all(np.isfinite(delta)):
+            raise ValueError("Computed depth correction contains invalid values.")
+
+        self.snapshot_predictions()
+        self.predictions["oy"] = self.predictions["oy"].astype(float) + delta
+        self.is_dirty = True
+        self._annotate_prediction_diagnostics()
+        self._sync_model_predictions()
+        return len(usable)
 
     def apply_manual_order(self, ordered_row_indices: List[int]):
         if self.predictions is None:

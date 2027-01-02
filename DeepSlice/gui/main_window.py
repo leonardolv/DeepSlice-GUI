@@ -15742,99 +15742,23 @@ class DeepSliceMainWindow(QMainWindow):
 
 
 
-        payload = self.state.linearity_payload()
+        try:
 
-        current_depths = np.asarray(payload["y"], dtype=float)
+            self.state.distribute_between_anchors(dict(anchors))
 
-        if current_depths.shape[0] != n_rows:
+        except ValueError as exc:
 
             self._actionable_warning(
 
                 title="Anchor Alignment",
 
-                message="Depth payload does not match prediction table length.",
+                message=str(exc),
 
                 icon=QMessageBox.Warning,
 
             )
 
             return
-
-
-
-        target_depths = np.asarray(current_depths, dtype=float).copy()
-
-
-
-        first_index, first_target = anchors[0]
-
-        first_shift = first_target - current_depths[first_index]
-
-        target_depths[first_index] = first_target
-
-        if first_index > 0:
-
-            target_depths[:first_index] = current_depths[:first_index] + first_shift
-
-
-
-        for (start_index, start_depth), (end_index, end_depth) in zip(anchors[:-1], anchors[1:]):
-
-            if end_index <= start_index:
-
-                continue
-
-            segment_x = np.arange(start_index, end_index + 1, dtype=float)
-
-            alpha = (segment_x - float(start_index)) / float(end_index - start_index)
-
-            target_depths[start_index : end_index + 1] = (
-
-                (1.0 - alpha) * float(start_depth)
-
-                + (alpha * float(end_depth))
-
-            )
-
-
-
-        last_index, last_target = anchors[-1]
-
-        last_shift = last_target - current_depths[last_index]
-
-        target_depths[last_index] = last_target
-
-        if last_index + 1 < n_rows:
-
-            target_depths[last_index + 1 :] = current_depths[last_index + 1 :] + last_shift
-
-
-
-        delta_depths = target_depths - current_depths
-
-        if not np.all(np.isfinite(delta_depths)):
-
-            self._actionable_warning(
-
-                title="Anchor Alignment",
-
-                message="Computed depth correction contains invalid values.",
-
-                icon=QMessageBox.Warning,
-
-            )
-
-            return
-
-
-
-        self.state.snapshot_predictions()
-
-        self.state.predictions["oy"] = self.state.predictions["oy"].astype(float) + delta_depths
-
-        self.state.is_dirty = True
-
-        self.state._sync_model_predictions()
 
 
 
