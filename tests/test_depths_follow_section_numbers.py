@@ -29,6 +29,8 @@ def _depths(frame):
 
 
 def _show(win, frame):
+    # The window starts with the saved default species, which may be rat.
+    win.state.species = "mouse"
     win.state.predictions = frame
     win.state.is_dirty = False
     win._refresh_all_views()

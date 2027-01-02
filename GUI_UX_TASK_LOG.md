@@ -2,6 +2,17 @@
 
 ## In Progress
 
+## Blocked / Needs Review
+
+## Backlog
+
+- Some tests write the real user settings. A saved default species of rat then changes which species later test windows start with. Seen 2027-01-02. `QSettings("DeepSlice", "GUI")` needs a temporary place in `tests/conftest.py`.
+- `rotate_section` and `get_axis` in `plane_alignment.py` also use (528, 320, 456) for mouse, so Normalize Angles and Apply Manual Angles turn sections around a point beside the atlas center. Published DeepSlice 1.3.1 does the same. Seen 2027-01-02. Changes results, so measure it first.
+- The section direction chosen in Settings has no effect on Enforce Index Spacing with a typed thickness: `enforce_index_spacing` in `state.py` sets the sign, `space_according_to_index` removes it and uses the detected direction. Seen 2027-01-02, both choices gave identical depths. Changes results, so it needs a second-run review.
+- Distribute Between Anchors refuses a series that has a section without an alignment, and the message does not say which one. Seen 2027-01-02.
+
+## Completed
+
 ### GUI-20270102-depth-by-number
 - 2027-01-02T00:20Z | Claude | claude/bold-cray-pg0v31 | base f453ff8 | RUN-20270102T0004Z-claude. Interpolate Flagged Depths and Distribute Between Anchors ignore missing section numbers.
 - **Problem**: both buttons counted rows instead of section numbers. With sections 1, 2, 10 and 11, flagged section 2 went to depth 378 instead of 392 (350 um away). A neighbor without an alignment also erased the position of the flagged section.
@@ -10,15 +21,7 @@
 - **Verification**: `tests/test_depths_follow_section_numbers.py` clicks the real buttons on a tilted synthetic series and compares with the known depths and with `numpy.interp`. Full suite: see the PR. Tutorial and in-app help updated.
 - **Not checked**: real sections, real model predictions, Windows.
 <!-- RESUME: a run other than RUN-20270102T0004Z-claude reviews the PR, because it changes depths. Check one irregular series by hand. -->
-
-## Blocked / Needs Review
-
-## Backlog
-
-- The section direction chosen in Settings has no effect on Enforce Index Spacing with a typed thickness: `enforce_index_spacing` in `state.py` sets the sign, `space_according_to_index` removes it and uses the detected direction. Seen 2027-01-02, both choices gave identical depths. Changes results, so it needs a second-run review.
-- Distribute Between Anchors refuses a series that has a section without an alignment, and the message does not say which one. Seen 2027-01-02.
-
-## Completed
+[Reconciled 2027-01-02 by Claude: PR #90 reviewed by a second run and merged]
 
 - 2026-12-22 23:58 UTC - Review atlas preview preflight before download. Offscreen session-guard tests explicitly prohibit atlas file acquisition.
   [Reconciled 2026-12-31 by Claude: PR #88 merged, checks the reader before any download]
