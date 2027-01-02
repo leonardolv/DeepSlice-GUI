@@ -15,6 +15,7 @@ here.
 
 
 ## In Progress
+- 2027-01-02T20:50Z | Claude | SCI-20270102-mouse-center | claude/bold-cray-x2sxze | base fed0ff8 | RUN-20270102T2032Z-claude. Mouse section depths are read at the wrong point of the atlas.
 
 - 2027-01-02T00:20Z | Claude | GUI-20270102-depth-by-number | claude/bold-cray-pg0v31 | base f453ff8 | Filling depths ignores missing section numbers and gives wrong positions. See GUI log.
 
