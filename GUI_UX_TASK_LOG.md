@@ -2,6 +2,9 @@
 
 ## In Progress
 
+### GUI-20270102-depth-by-number
+- 2027-01-02T00:20Z | Claude | claude/bold-cray-pg0v31 | base f453ff8 | RUN-20270102T0004Z-claude. Interpolate Flagged Depths and Distribute Between Anchors ignore missing section numbers.
+
 ## Blocked / Needs Review
 
 ## Backlog
